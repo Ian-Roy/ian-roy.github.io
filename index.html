@@ -1,78 +1,176 @@
-<!DOCTYPE html>
-<title>Resume</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/casualwriter/casual-markdown/dist/casual-markdown.css">
-<script src="https://cdn.jsdelivr.net/gh/casualwriter/casual-markdown/dist/casual-markdown.js"></script>
-<style>  
-  body { line-height:1.5; margin:auto; padding:3px; max-width:1024px; display:none; FONT-FAMILY:"Segoe UI",ARIAL; }
-  h1  { font-size:200%; padding:16px; border:1px solid lightgrey; BACKGROUND:#f0f0f0; }
-  h2  { border-bottom:1px solid grey; padding:2px }
-</style>
-<body onload="document.body.innerHTML=md.html(document.body.innerHTML); document.body.style.display='block';">
-<!--======= COPY ABOVE CODE AS HEADER, THEN FOLLOW WITH RESUME CONTENT IN MARKDOWN FORMAT =========-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A collection of applications and experiments by Ian Roy."
+    />
+    <meta name="theme-color" content="#f4f1e8" />
+    <title>Ian Roy | Applications</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        color: #1f2e2a;
+        background: #f4f1e8;
+      }
 
+      * {
+        box-sizing: border-box;
+      }
 
-<span style="float:right;padding:6px"> 
-  ianroydev@gmail.com <br> Cleveland, OH 
-</span>
+      body {
+        min-height: 100vh;
+        margin: 0;
+        background:
+          radial-gradient(circle at top left, #dce9df 0, transparent 35rem),
+          #f4f1e8;
+      }
 
-# Ian Roy  
+      main {
+        width: min(100% - 40px, 960px);
+        margin: 0 auto;
+        padding: clamp(64px, 12vw, 120px) 0;
+      }
 
-## Skills
-<table border="1">
-<tr>
-  <td>Languages</td>
-  <td>SQL, Python, JavaScript, Bash, PowerShell, HTML, CSS, C#</td>
-</tr>
-<tr>
-  <td>Frameworks & Libraries</td>
-  <td>Jupyter, Pandas, Selenium, Flask, Dask, D3, Vue</td>
-</tr>
-<tr>
-  <td>Platforms & Tools</td>
-  <td>Git, Docker, Airflow, Jenkins, Redis, Datadog, AWS, GCP</td>
-</tr>
-</table>
+      header {
+        max-width: 680px;
+        margin-bottom: 48px;
+      }
 
-## Professional Experience
+      .eyebrow {
+        margin: 0 0 12px;
+        color: #487064;
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
 
-#### [Cleveland Guardians](https://www.mlb.com/guardians), Cleveland, OH  (DevOps Engineer, 2021/08 - present) 
-* Build and maintain **automated CI/CD pipelines** for web applications, improving deployment reliability and enabling rapid, safe releases for fan-facing applications.
-* Create **automated tests** (integrated into CI/CD) to verify authentication functionality.
-* Drive a culture of pull-request-driven code reviews and mentor teammates on engineering and DevOps best practices.
+      h1 {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(2.6rem, 8vw, 5rem);
+        line-height: 0.98;
+        letter-spacing: -0.04em;
+      }
 
-#### [CWRU Data Analytics Boot Camp](https://bootcamp.case.edu/data/), Cleveland, OH  (Instructor, 2018/08 - 2021/01) 
-* Instructed students on best practices in data visualization, engineering, and analysis.
-* Managed Git repositories of sample code, demonstrating version control and collaboration workflows.
-* Conducted one-on-one tutoring sessions to support student learning across a wide range of technical backgrounds.
-* Created supplemental lessons on topics outside the core curriculum to help students connect data science concepts to applications outside the classroom.
+      .intro {
+        margin: 22px 0 0;
+        color: #53625d;
+        font-size: clamp(1rem, 2vw, 1.18rem);
+        line-height: 1.65;
+      }
 
-#### [TPA Stream](https://www.tpastream.com/), Cleveland, OH  (Data Engineer, 2019/06 - 2021/08)
-* Built tools to support development of web spiders and automated data collection across frequently changing external systems.
-* Worked with stakeholders to design reliable and HIPAA-compliant scraping solutions for numerous data sources, including APIs and web interfaces.
-* Implemented and maintained integrations for a variety of external data providers.
-* Mentored junior engineers on coding best practices.
-* Created *automated* unit and integration tests for all new code, helping support reliable and repeatable deployments.
+      .projects {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+        gap: 20px;
+      }
 
-#### [OnShift](https://www.onshift.com/), Cleveland, OH  (Software Engineer, 2018/08 - 2019/06)
-* Refactored application code to support a **single, unified user data model**, improving maintainability and scalability.
-* Troubleshot data issues related to migration into the new user model, ensuring data integrity while minimizing customer impact.
+      .project-card {
+        display: flex;
+        min-height: 250px;
+        flex-direction: column;
+        padding: 28px;
+        border: 1px solid #d3d8cd;
+        border-radius: 22px;
+        color: inherit;
+        background: #fffdf7;
+        box-shadow: 0 12px 30px rgb(42 57 51 / 8%);
+        text-decoration: none;
+        transition:
+          transform 160ms ease,
+          box-shadow 160ms ease,
+          border-color 160ms ease;
+      }
 
-#### [Asurint](https://www.asurint.com/), Cleveland, OH (Software Engineer, 2017/05 - 2018/07)
-* Created a **CI/CD pipeline in Jenkins** for production code deployments, enabling automated builds, tests, and deployments.
-* Created and maintained PhantomJS/Node.js web spiders and robust data-extraction workflows.
-* Created Docker containers for cloud deployments as microservices, supporting scalable and modular architectures.
+      .project-card:hover {
+        transform: translateY(-4px);
+        border-color: #8ca89d;
+        box-shadow: 0 18px 38px rgb(42 57 51 / 13%);
+      }
 
-#### [Dakota Software](https://www.dakotasoft.com/), Cleveland, OH  (Full Stack Web Developer, 2014/06 - 2017/05)
-* Developed an advanced .NET application for calculating air pollutant emissions, handling complex business logic and regulatory requirements.
-* Created a Python ETL system to process large-scale data imports for customers, focusing on reliability and data quality.
-* Created a tool for automating regression testing using Selenium, increasing confidence in releases.
+      .project-card:focus-visible {
+        outline: 3px solid #2f7563;
+        outline-offset: 4px;
+      }
 
-## Education 
-Cleveland State University, 2017  
-*Bachelor of Science*, Mathematics  
-*Minor*, Computer Science  
+      .tag {
+        align-self: flex-start;
+        padding: 6px 10px;
+        border-radius: 999px;
+        color: #315c51;
+        background: #e3efe8;
+        font-size: 0.75rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
 
-<br>
-<hr>
-<br>
+      h2 {
+        margin: 24px 0 10px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 2rem;
+        line-height: 1.1;
+      }
+
+      .description {
+        margin: 0 0 28px;
+        color: #5c6864;
+        line-height: 1.55;
+      }
+
+      .open {
+        margin-top: auto;
+        color: #286c59;
+        font-weight: 800;
+      }
+
+      .open::after {
+        content: " \2192";
+      }
+
+      footer {
+        margin-top: 64px;
+        color: #6b7672;
+        font-size: 0.9rem;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .project-card {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Ian Roy</p>
+        <h1>Applications</h1>
+        <p class="intro">
+          A small collection of interactive projects, experiments, and tools.
+        </p>
+      </header>
+
+      <section class="projects" aria-label="Applications">
+        <a class="project-card" href="./goal-units/">
+          <span class="tag">Interactive story</span>
+          <h2>Goal Units!</h2>
+          <p class="description">
+            A playful picture book that uses football scores to explore wholes,
+            halves, thirds, and sixths.
+          </p>
+          <span class="open">Open application</span>
+        </a>
+      </section>
+
+      <footer>More projects coming soon.</footer>
+    </main>
+  </body>
+</html>

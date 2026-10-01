@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f1e5" />
+    <meta
+      name="description"
+      content="Meet the Pups and Cats in a playful, interactive picture book about wholes, halves, thirds, and sixths."
+    />
+    <title>Goal Units! A little football. A whole lot of fractions.</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' rx='15' fill='%23fff9e9'/%3E%3Cellipse cx='30' cy='30' rx='24' ry='14' fill='%23a65e37' transform='rotate(-25 30 30)'/%3E%3Cpath d='M20 30h20m-15-5v10m5-10v10m5-10v10' stroke='white' stroke-width='2'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="puzzles.css" />
+  </head>
+  <body>
+    <div class="book-shell">
+      <header class="book-header">
+        <a class="brand" href="#/cover" aria-label="Goal Units book cover">
+          <span class="brand-ball" aria-hidden="true"></span>
+          <span>Goal Units!</span>
+        </a>
+        <div class="reading-tools" aria-label="Reading options">
+          <button
+            id="clue-toggle"
+            class="tool-button"
+            type="button"
+            aria-pressed="false"
+          >
+            Show clues
+          </button>
+          <button
+            id="motion-toggle"
+            class="tool-button"
+            type="button"
+            aria-pressed="false"
+          >
+            Pause motion
+          </button>
+        </div>
+      </header>
+
+      <main
+        id="book"
+        class="book"
+        aria-label="Interactive Goal Units storybook"
+      >
+        <article id="page" class="book-page" aria-labelledby="page-title">
+          <div class="story-copy">
+            <p id="page-kicker" class="page-kicker"></p>
+            <h1 id="page-title" tabindex="-1"></h1>
+            <div id="page-prose" class="page-prose"></div>
+            <button
+              id="story-toggle"
+              class="story-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-label="Show more story"
+            >
+              <span>More story</span><span aria-hidden="true">⌄</span>
+            </button>
+          </div>
+          <p id="page-hint" class="page-hint"></p>
+          <div id="scene-wrap" class="scene-wrap">
+            <svg
+              id="scene"
+              class="scene"
+              viewBox="0 0 960 600"
+              role="group"
+              aria-labelledby="scene-title"
+              aria-describedby="scene-description"
+            ></svg>
+          </div>
+          <section
+            id="puzzle-activity"
+            class="puzzle-activity"
+            aria-label="Goal Unit puzzle"
+            hidden
+          ></section>
+          <p
+            id="page-result"
+            class="page-result"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          ></p>
+        </article>
+      </main>
+
+      <nav class="book-nav" aria-label="Book pages">
+        <button
+          id="previous-page"
+          class="nav-button nav-previous"
+          type="button"
+          aria-label="Previous page"
+        >
+          <span class="nav-arrow" aria-hidden="true">‹</span>
+          <span class="nav-label">Previous</span>
+        </button>
+        <div class="page-progress">
+          <span id="page-count" aria-label="Page">1 / 21</span>
+          <div id="page-dots" class="page-dots" aria-hidden="true"></div>
+        </div>
+        <button
+          id="next-page"
+          class="nav-button nav-next"
+          type="button"
+          aria-label="Next page"
+        >
+          <span class="nav-label">Next</span>
+          <span class="nav-arrow" aria-hidden="true">›</span>
+        </button>
+      </nav>
+      <footer class="book-footer">
+        <span>Made for little hands &amp; big imaginations.</span
+        ><span id="discoveries">0 / 6 surprises found</span>
+      </footer>
+      <p id="page-announcement" class="visually-hidden" aria-live="polite"></p>
+    </div>
+
+    <noscript>
+      <div class="noscript-message">
+        This interactive story needs JavaScript turned on.
+      </div>
+    </noscript>
+
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
