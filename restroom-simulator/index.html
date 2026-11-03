@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Build a restroom layout and test it with a D3-powered people simulation."
+    />
+    <meta name="theme-color" content="#f3f0e8" />
+    <title>Stall Lab — Restroom Simulator</title>
+
+    <!--
+      This project has no build step. D3 is loaded from a CDN, which means you can
+      open the page from a small local web server and start experimenting right away.
+    -->
+    <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+    <link rel="stylesheet" href="./styles.css?v=20261101.2" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="../" aria-label="Back to applications">
+        <span class="brand-mark" aria-hidden="true">SL</span>
+        <span>
+          <strong>Stall Lab</strong>
+          <small>Restroom flow sandbox</small>
+        </span>
+      </a>
+
+      <div class="mode-switcher" aria-label="Workspace mode">
+        <button class="mode-button is-active" data-mode="build" type="button">
+          <span>01</span> Room
+        </button>
+        <button class="mode-button" data-mode="crowd" type="button">
+          <span>02</span> Crowd
+        </button>
+        <button class="mode-button" data-mode="test" type="button">
+          <span>03</span> Test
+        </button>
+        <button class="mode-button" data-mode="report" type="button">
+          <span>04</span> Report card
+        </button>
+      </div>
+
+      <button class="primary-button header-run-button" type="button" data-action="next-step">
+        Build crowd <span aria-hidden="true">→</span>
+      </button>
+    </header>
+
+    <main class="app-shell">
+      <section class="intro-panel" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">Experimental facility 001</p>
+          <h1 id="page-title">Design for the rush.</h1>
+        </div>
+        <p id="mode-description">
+          Divide the starter shell with walls, add gender-filtered doors, and use
+          the concourse for queues or sinks.
+        </p>
+      </section>
+
+      <div class="workspace">
+        <aside class="tool-panel" aria-labelledby="pieces-title">
+          <div class="panel-heading">
+            <p class="panel-kicker">Build tools</p>
+            <h2 id="pieces-title">Choose, then draw</h2>
+          </div>
+
+          <p class="tool-instructions">Choose a tool. Press on the plan, adjust the preview, then release. Your tool stays selected.</p>
+          <div class="piece-list" role="group" aria-label="Builder tools">
+          <button class="piece-card is-tool-active" data-piece="select" type="button" aria-pressed="true">
+            <div class="select-preview" aria-hidden="true">↖</div>
+            <div class="piece-copy"><strong>Select &amp; move</strong><span>Inspect or drag a piece</span></div>
+            <span class="tool-key" aria-hidden="true">Esc</span>
+          </button>
+          <button class="piece-card" data-piece="stall" type="button" aria-pressed="false">
+            <div class="piece-preview" aria-hidden="true">
+              <span class="preview-door"></span>
+            </div>
+            <div class="piece-copy">
+              <strong>Standard stall</strong>
+              <span>1 person · 4 × 6 ft</span>
+            </div>
+          </button>
+
+          <button class="piece-card" data-piece="sink" type="button" aria-pressed="false">
+            <div class="sink-preview" aria-hidden="true">
+              <span></span>
+            </div>
+            <div class="piece-copy">
+              <strong>Hand sink</strong>
+              <span>1 person · 3 × 2 ft</span>
+            </div>
+          </button>
+
+          <button class="piece-card" data-piece="wall" type="button" aria-pressed="false">
+            <div class="wall-preview" aria-hidden="true"><span></span></div>
+            <div class="piece-copy">
+              <strong>Draw walls</strong>
+              <span>Press and drag to any length</span>
+            </div>
+          </button>
+
+          <button class="piece-card" data-piece="door" type="button" aria-pressed="false">
+            <div class="door-preview" aria-hidden="true"><span></span></div>
+            <div class="piece-copy">
+              <strong>Entrance door</strong>
+              <span>Male, female, or all</span>
+            </div>
+          </button>
+          <button class="piece-card" data-piece="opening" type="button" aria-pressed="false">
+            <div class="door-preview passage-preview" aria-hidden="true"><span>↔</span></div>
+            <div class="piece-copy"><strong>Open passage</strong><span>6 ft hallway · no door</span></div>
+          </button>
+          <button class="piece-card" data-piece="stalls-sign" type="button" aria-pressed="false">
+            <div class="sign-preview" aria-hidden="true">→</div>
+            <div class="piece-copy"><strong>To stalls arrow</strong><span>Guide visitors around corners</span></div>
+          </button>
+          <button class="piece-card" data-piece="exit-sign" type="button" aria-pressed="false">
+            <div class="sign-preview exit-sign-preview" aria-hidden="true">→</div>
+            <div class="piece-copy"><strong>Exit arrow</strong><span>Point toward the way out</span></div>
+          </button>
+          </div>
+
+          <div class="tip-card">
+            <span class="tip-icon" aria-hidden="true">i</span>
+            <p><strong>Corner site</strong> The concourse runs along the left and bottom. Draw walls for privacy mazes, then label doors or open passages as entrances, exits, or both.</p>
+          </div>
+          <p class="wall-rule">Stalls turn to put their backs against a wall. Walls join without gaps; nearby edges snap flush. Blue previews are valid, red previews need more space. Press Esc to cancel or return to Select.</p>
+
+          <div class="test-settings" hidden>
+            <div class="panel-heading settings-heading">
+              <p class="panel-kicker">Test setup</p>
+              <h2>Simulation</h2>
+            </div>
+
+            <div class="speed-control" aria-label="Simulation speed">
+              <span>Speed</span>
+              <div class="segmented-control">
+                <button class="speed-button is-active" data-speed="1" type="button">1×</button>
+                <button class="speed-button" data-speed="2" type="button">2×</button>
+                <button class="speed-button" data-speed="4" type="button">4×</button>
+              </div>
+            </div>
+
+            <button class="primary-button full-width" data-action="run" type="button">
+              Run simulation <span aria-hidden="true">▶</span>
+            </button>
+            <button class="pause-button full-width" data-action="pause" type="button" disabled>
+              <span aria-hidden="true">Ⅱ</span> Pause
+            </button>
+            <button class="text-button full-width" data-action="edit-crowd" type="button">
+              Edit crowd settings
+            </button>
+          </div>
+        </aside>
+
+        <section class="canvas-panel" aria-labelledby="floor-plan-title">
+          <div class="canvas-toolbar">
+            <div>
+              <p class="panel-kicker">Floor plan</p>
+              <h2 id="floor-plan-title">Stadium restroom site</h2>
+            </div>
+            <div class="legend" aria-label="Floor plan legend">
+              <span><i class="legend-dot available"></i> Available</span>
+              <span><i class="legend-dot occupied"></i> Occupied</span>
+              <span><i class="legend-floor male"></i> Men</span>
+              <span><i class="legend-floor female"></i> Women</span>
+              <span><i class="legend-floor all-gender"></i> All gender</span>
+            </div>
+            <div class="builder-actions" aria-label="Selected piece actions">
+              <button class="toolbar-button" data-action="duplicate" type="button" disabled title="Duplicate selected piece">
+                <span aria-hidden="true">⧉</span> Duplicate
+              </button>
+              <button class="toolbar-button" data-action="fill-row" type="button" disabled title="Repeat selected piece across the room">
+                <span aria-hidden="true">↔</span> Fill row
+              </button>
+              <button class="toolbar-button" data-action="fill-column" type="button" disabled title="Repeat selected piece down the room">
+                <span aria-hidden="true">↕</span> Fill column
+              </button>
+              <button class="toolbar-button" data-action="rotate" type="button" disabled title="Rotate selected piece">
+                <span aria-hidden="true">↻</span> Rotate
+              </button>
+              <button class="toolbar-button danger-toolbar-button" data-action="delete-toolbar" type="button" disabled title="Delete selected piece" aria-label="Delete selected piece">
+                <span aria-hidden="true">⌫</span>
+              </button>
+            </div>
+            <button class="icon-button" data-action="reset-view" type="button" title="Reset zoom" aria-label="Reset zoom">
+              <span aria-hidden="true">⌖</span>
+            </button>
+          </div>
+
+          <p class="builder-tool-hint" id="builder-tool-hint" aria-live="polite">Select · drag a piece to move it. Esc cancels a move.</p>
+
+          <div class="canvas-wrap" id="canvas-wrap">
+            <!-- D3 creates all of the SVG content inside this element. -->
+            <svg
+              id="floor-plan"
+              viewBox="0 0 1200 720"
+              role="img"
+              aria-labelledby="floor-plan-title floor-plan-description"
+            >
+              <desc id="floor-plan-description">
+                An editable stadium restroom site. Choose a build tool, press on the plan to preview its snapped position, then release to place it.
+              </desc>
+            </svg>
+            <div class="drop-prompt" id="drop-prompt" aria-hidden="true">
+              <span>+</span>
+              <strong>Choose a tool to get started</strong>
+              <small>Press, adjust the preview, release</small>
+            </div>
+          </div>
+
+          <div class="simulation-status" aria-live="polite">
+            <div class="status-copy">
+              <span class="status-icon" aria-hidden="true">●</span>
+              <div>
+                <strong id="status-title">Builder ready</strong>
+                <span id="status-detail">Add at least one stall to test your layout.</span>
+              </div>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+              <span id="simulation-progress"></span>
+            </div>
+          </div>
+          <div class="follow-panel" id="follow-panel" hidden aria-label="Followed visitor">
+            <div><strong id="follow-title"></strong><p id="follow-detail"></p><p id="follow-review"></p>
+              <small>Shaded area: full-room sight, blocked by solid objects. Green rays: free stalls; amber: busy. Click blank floor to stop following.</small></div>
+            <button class="secondary-button" type="button" data-action="stop-following">Stop following</button>
+          </div>
+        </section>
+
+        <aside class="inspector-panel" aria-labelledby="inspector-title">
+          <div class="panel-heading">
+            <p class="panel-kicker">Overview</p>
+            <h2 id="inspector-title">Layout stats</h2>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span>Stalls</span>
+              <strong id="stall-count">0</strong>
+            </div>
+            <div class="stat-card">
+              <span>Sinks</span>
+              <strong id="capacity-count">0</strong>
+            </div>
+            <div class="stat-card build-stat">
+              <span>Walls</span>
+              <strong id="wall-count">0</strong>
+            </div>
+            <div class="stat-card build-stat">
+              <span>Doors</span>
+              <strong id="door-count">0</strong>
+            </div>
+            <div class="stat-card test-stat">
+              <span>Complete</span>
+              <strong id="complete-count">0</strong>
+            </div>
+            <div class="stat-card test-stat">
+              <span>Avg. wait</span>
+              <strong id="average-wait">—</strong>
+            </div>
+            <div class="stat-card test-stat review-stat">
+              <span>Visitor rating</span>
+              <strong id="average-review">—</strong>
+              <small id="review-count">No completed visits</small>
+            </div>
+          </div>
+
+          <div class="selection-card" id="selection-card">
+            <div class="empty-selection" id="empty-selection">
+              <div class="selection-placeholder" aria-hidden="true">⌁</div>
+              <strong>No piece selected</strong>
+              <p>Choose Select, then click a piece to inspect it or drag it to move.</p>
+            </div>
+            <div class="selected-piece" id="selected-piece" hidden>
+              <div class="selected-piece-heading">
+                <div class="mini-fixture mini-stall" id="selected-icon" aria-hidden="true"></div>
+                <div>
+                  <span>Selected piece</span>
+                  <strong id="selected-name">Stall 01</strong>
+                </div>
+              </div>
+              <dl>
+                <div><dt>Position</dt><dd id="selected-position">0, 0</dd></div>
+                <div><dt>Size</dt><dd id="selected-size">4 × 6 ft</dd></div>
+              </dl>
+              <label class="selection-field" id="door-access-field" hidden>
+                <span>Gender access</span>
+                <select id="selected-door-access">
+                  <option value="all">All gender</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                </select>
+              </label>
+              <label class="selection-field" id="door-flow-field" hidden>
+                <span>Passage direction</span>
+                <select id="selected-door-flow">
+                  <option value="both">Entrance & exit</option>
+                  <option value="entry">Entrance only</option>
+                  <option value="exit">Exit only</option>
+                </select>
+                <small>Out points left on vertical walls, down on horizontal walls.</small>
+              </label>
+              <label class="selection-field" id="door-kind-field" hidden>
+                <span>Opening type</span>
+                <select id="selected-door-kind">
+                  <option value="door">Swinging door</option>
+                  <option value="opening">Open hallway (no door)</option>
+                </select>
+              </label>
+              <div class="selection-actions">
+                <button class="secondary-button" data-action="duplicate-inspector" type="button">Duplicate</button>
+                <button class="secondary-button" data-action="fill-row-inspector" type="button">Fill row</button>
+                <button class="secondary-button" data-action="fill-column-inspector" type="button">Fill column</button>
+                <button class="secondary-button" data-action="rotate-inspector" type="button">Rotate piece</button>
+              </div>
+              <button class="danger-button" data-action="delete" type="button">Delete piece</button>
+            </div>
+          </div>
+
+          <div class="crowd-card" id="crowd-card" hidden>
+            <div class="crowd-heading">
+              <strong>Generated crowd</strong>
+              <span>Visit time</span>
+            </div>
+            <div class="people-list" id="people-list"></div>
+            <div class="review-list" id="review-list" aria-label="Recent visitor reviews"></div>
+          </div>
+
+          <button class="text-button clear-button" data-action="clear" type="button">
+            Reset starter layout
+          </button>
+        </aside>
+      </div>
+
+      <!-- Step 02 is intentionally a separate workspace. Distribution editing
+           will grow over time, so it gets room to become a real tool. -->
+      <section class="crowd-workspace" id="crowd-workspace" hidden aria-labelledby="crowd-builder-title">
+        <header class="crowd-builder-header">
+          <div>
+            <p class="panel-kicker">Step 02 · Population model</p>
+            <h2 id="crowd-builder-title">Build your crowd</h2>
+          </div>
+          <p>Drag the blue handles. Every new crowd is sampled from the distributions you create here.</p>
+        </header>
+
+        <div class="crowd-builder-grid">
+          <aside class="population-card">
+            <p class="panel-kicker">Crowd size</p>
+            <div class="population-number"><strong id="crowd-count-value">200</strong><span>people</span></div>
+            <input id="people-count" type="range" min="10" max="1000" step="10" value="200" aria-label="Number of people" />
+            <div class="range-ends"><span>10</span><span>1,000</span></div>
+            <label class="number-field" for="people-count-number">
+              <span>Exact crowd size</span>
+              <input id="people-count-number" type="number" min="1" max="1000" value="200" />
+            </label>
+            <dl class="crowd-summary">
+              <div><dt>Gender mix</dt><dd id="summary-gender">50% F · 50% M</dd></div>
+              <div><dt>Need a stall</dt><dd id="expected-stall-visitors">170</dd></div>
+              <div><dt>Wash only</dt><dd id="expected-wash-only">30</dd></div>
+              <div><dt>Total expected washers</dt><dd id="expected-washers">152</dd></div>
+              <div><dt>Typical stall visit</dt><dd id="summary-stall-time">7s</dd></div>
+              <div><dt>Typical hand wash</dt><dd id="summary-wash-time">20s</dd></div>
+              <div><dt>Typical walk speed</dt><dd id="summary-walk-speed">1.3 m/s</dd></div>
+            </dl>
+            <button class="secondary-button full-width" data-action="sample-crowd" type="button">Sample this crowd</button>
+          </aside>
+
+          <div class="distribution-grid">
+            <article class="distribution-card probability-card">
+              <div class="distribution-heading">
+                <div><span>Binary distribution</span><h3>Gender mix</h3></div>
+                <output id="gender-chance-output">50% female</output>
+              </div>
+              <svg id="gender-probability" class="distribution-chart" viewBox="0 0 420 220" role="img" aria-label="Editable male and female crowd percentages"></svg>
+              <p>Drag either outcome. Doors marked M, F, or ALL filter which entrances each person can use.</p>
+            </article>
+
+            <article class="distribution-card probability-card">
+              <div class="distribution-heading">
+                <div><span>Binary distribution</span><h3>Visit purpose</h3></div>
+                <output id="purpose-chance-output">85% need stall</output>
+              </div>
+              <svg id="purpose-probability" class="distribution-chart" viewBox="0 0 420 220" role="img" aria-label="Editable percentage needing a stall versus only a sink"></svg>
+              <p>Wash-only visitors join a compatible entrance line, then follow signage to an open sink.</p>
+            </article>
+
+            <article class="distribution-card">
+              <div class="distribution-heading">
+                <div><span id="stall-family-label">Normal distribution</span><h3>Time in stall</h3></div>
+                <output id="stall-distribution-output">90s ± 30s</output>
+              </div>
+              <svg id="stall-distribution" class="distribution-chart" viewBox="0 0 420 220" role="group" aria-label="Editable distribution of time spent in a stall"></svg>
+              <p id="stall-family-description">Balanced variation. Drag <strong>tail</strong>, <strong>μ</strong>, or <strong>σ</strong> directly on the chart.</p>
+              <label class="chart-range-field" for="stall-range-max">
+                <span>Chart maximum</span>
+                <span><input id="stall-range-max" type="number" min="60" max="900" step="30" value="300" /> seconds</span>
+              </label>
+            </article>
+
+            <article class="distribution-card probability-card">
+              <div class="distribution-heading">
+                <div><span>After a stall visit</span><h3>Wash hands?</h3></div>
+                <output id="wash-chance-output">72% wash</output>
+              </div>
+              <svg id="wash-probability" class="distribution-chart" viewBox="0 0 420 220" role="img" aria-label="Editable probability of washing hands"></svg>
+              <p>This choice applies after a stall. Wash-only visitors always go directly to a sink.</p>
+            </article>
+
+            <article class="distribution-card">
+              <div class="distribution-heading">
+                <div><span id="wash-family-label">Normal distribution</span><h3>Hand-washing time</h3></div>
+                <output id="wash-distribution-output">20s ± 8s</output>
+              </div>
+              <svg id="wash-distribution" class="distribution-chart" viewBox="0 0 420 220" role="group" aria-label="Editable distribution of hand-washing time"></svg>
+              <p id="wash-family-description">Balanced variation on both sides of the average. Everyone who washes is sampled from this curve.</p>
+              <label class="chart-range-field" for="wash-range-max">
+                <span>Chart maximum</span>
+                <span><input id="wash-range-max" type="number" min="30" max="300" step="10" value="90" /> seconds</span>
+              </label>
+            </article>
+
+            <article class="distribution-card">
+              <div class="distribution-heading">
+                <div><span id="walking-family-label">Normal distribution</span><h3>Walking speed</h3></div>
+                <output id="walking-distribution-output">1.3 ± 0.2 m/s</output>
+              </div>
+              <svg id="walking-distribution" class="distribution-chart" viewBox="0 0 420 220" role="group" aria-label="Editable distribution of human walking speeds"></svg>
+              <p id="walking-family-description">Balanced walking speeds around the average. Route time is distance divided by each person’s sampled speed.</p>
+              <label class="chart-range-field" for="walking-range-max">
+                <span>Chart maximum</span>
+                <span><input id="walking-range-max" type="number" min="1.2" max="4" step="0.1" value="2.2" /> m/s</span>
+              </label>
+            </article>
+            <article class="distribution-card">
+              <div class="distribution-heading">
+                <div><span id="patience-family-label">Normal distribution</span><h3>Waiting patience</h3></div>
+                <output id="patience-distribution-output">120s ± 35s</output>
+              </div>
+              <svg id="patience-distribution" class="distribution-chart" viewBox="0 0 420 220" role="group" aria-label="Editable patience threshold distribution in seconds"></svg>
+              <p id="patience-family-description">Seconds of waiting before the first star is lost. Each next star takes half as much additional waiting.</p>
+              <p>Everyone begins at 5 stars. Waiting includes the arrival line and the time spent finding a stall or sink. Privacy and serious access problems can earn 1 star.</p>
+              <label class="chart-range-field" for="patience-range-max">
+                <span>Chart maximum</span>
+                <span><input id="patience-range-max" type="number" min="60" max="1800" step="30" value="600" /> seconds</span>
+              </label>
+            </article>
+          </div>
+        </div>
+
+        <footer class="crowd-builder-footer">
+          <span id="crowd-sample-status">Settings ready. Sample a crowd or continue to Test.</span>
+          <button class="primary-button" data-action="crowd-to-test" type="button">Continue to test <span aria-hidden="true">→</span></button>
+        </footer>
+      </section>
+      <!-- The report is a snapshot of an experiment. Its geometry does not
+           change when the builder is edited for the next experiment. -->
+      <section class="report-workspace" id="report-workspace" hidden aria-labelledby="report-title">
+        <header class="report-heading">
+          <div><p class="eyebrow">04 / After the rush</p><h2 id="report-title">Your restroom report card.</h2>
+            <p id="report-status">Run a simulation to see your report.</p></div>
+          <button class="secondary-button" type="button" data-action="report-to-test">Back to test</button>
+        </header>
+        <p id="report-empty" class="report-empty">No experiment yet. Build your room and crowd, then run a test. You can open this screen during a run for a paused snapshot.</p>
+        <div id="report-results" hidden>
+          <div class="report-stats" id="report-stats"></div>
+          <div class="report-grid">
+            <article class="report-panel report-map-panel">
+              <div class="report-panel-heading"><div><p class="panel-kicker">Where capacity goes unused</p><h3>Fixture utilization</h3></div>
+                <label>Measure <select id="report-measure"><option value="utilization">Whole test</option><option value="demandUtilization">While demand remained</option></select></label>
+              </div>
+              <p id="report-utilization-description"></p>
+              <svg id="utilization-map" viewBox="0 0 1200 720" role="img" aria-label="Utilization heatmap of every stall and sink. Exact values are in the table below."></svg>
+              <div class="heatmap-legend"><span>0% · Idle</span><i></i><span>100% · In use</span></div>
+              <p class="report-note">S = stall · K = sink. Hover a fixture for its exact utilization, completed visits, and service time.</p>
+              <p class="report-note">Service time only. Walking toward a fixture or clearing its doorway does not count. A low value can reflect hidden stalls, blocked routes, traffic, or simply low demand—not necessarily a design flaw.</p>
+              <div class="report-table-wrap"><table class="fixture-metrics-table">
+                <caption>Each fixture in this experiment</caption>
+                <thead><tr><th scope="col">Fixture</th><th scope="col">Visits</th><th scope="col">Use time</th><th scope="col">Whole test</th><th scope="col">With demand</th></tr></thead>
+                <tbody id="fixture-metrics"></tbody>
+              </table></div>
+            </article>
+            <div class="report-side">
+              <article class="report-panel"><p class="panel-kicker">Every finished experience</p><h3>Visitor ratings</h3>
+                <svg id="rating-chart" viewBox="0 0 380 200" role="img" aria-label="Number of reviews at each star rating"></svg>
+                <p id="report-rating-summary" class="report-note"></p>
+              </article>
+              <article class="report-panel"><p class="panel-kicker">What to improve next</p><h3>Frequent complaints</h3>
+                <div id="report-complaints"></div>
+                <p class="report-note">A visitor can report more than one problem. Percentages are of submitted reviews, not the entire crowd.</p>
+              </article>
+              <article class="report-panel"><p class="panel-kicker">Read the numbers carefully</p><h3>What is measured?</h3>
+                <p class="report-note">Time to first service includes queueing, searching, and walking. The 95th percentile shows the long-wait tail. Unserved visitors are excluded from that statistic and reported separately.</p>
+                <p class="report-note">Throughput is successful visits per simulated minute across this finite crowd, including startup and the final departures. This sandbox is a heuristic comparison tool, not a calibrated stadium capacity or safety assessment.</p>
+              </article>
+            </div>
+          </div>
+          <article class="report-panel report-reviews-panel">
+            <div class="report-panel-heading"><div><p class="panel-kicker">In their own canned words</p><h3>All visitor reviews</h3></div>
+              <label>Show <select id="report-review-filter"><option value="all">All ratings</option><option value="low">1–2 stars</option><option value="high">4–5 stars</option><option value="failed">Failed visits</option></select></label>
+            </div>
+            <div id="report-reviews" class="report-reviews"></div>
+          </article>
+          <article class="report-panel report-diagnostics-panel">
+            <p class="panel-kicker">Engine health · not a design penalty</p><h3>Simulation diagnostics</h3>
+            <p id="report-diagnostics-summary"></p><p id="report-diagnostics-warning" class="report-note"></p>
+            <ul id="report-diagnostics" class="report-diagnostics"></ul>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="person-tooltip" id="person-tooltip" role="tooltip" hidden></div>
+
+    <!-- Pure simulation rules load first; app.js connects them to D3 and the UI. -->
+    <script src="./simulation-core.js?v=20261101.2"></script>
+    <script src="./report.js?v=20261101.2"></script>
+    <script src="./observer.js?v=20261010.2"></script>
+    <script src="./people-animation.js?v=20261011.1"></script>
+    <script src="./app.js?v=20261101.2"></script>
+  </body>
+</html>

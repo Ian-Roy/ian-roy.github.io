@@ -1,0 +1,9 @@
+{
+  "name": "stall-lab",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:stadium": "node tests/stadium-stress.cjs",
+    "test:stadium:browser": "node tests/browser-stress.cjs"
+  }
+}
