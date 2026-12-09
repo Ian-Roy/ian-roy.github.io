@@ -1,0 +1,240 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #172f29;
+  background: #f6f3eb;
+  --ink: #172f29;
+  --secondary-ink: #46574f;
+  --line: #d4d8cd;
+  --accent: #28604e;
+  --paper: #fffdf7;
+  --serif: Georgia, 'Times New Roman', serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 16% 0%, #e1ebdf, transparent 48rem);
+}
+
+.library {
+  width: min(100% - 5rem, 73rem);
+  margin-inline: auto;
+  padding-block: clamp(3.5rem, 8vw, 6rem) 5.5rem;
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding-bottom: 2.4rem;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+}
+
+h1 {
+  font-size: clamp(3.1rem, 8.1vw, 7.5rem);
+  line-height: .92;
+  letter-spacing: -.07em;
+}
+
+.masthead p {
+  max-width: 18rem;
+  margin-bottom: .15rem;
+  color: var(--secondary-ink);
+  font-size: 1.06rem;
+  line-height: 1.6;
+}
+
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.75rem;
+  padding-block: .85rem;
+  border-block: 1px solid var(--line);
+}
+
+.contents a {
+  color: var(--accent);
+  font-size: .9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.contents a:hover {
+  text-decoration: underline;
+  text-underline-offset: .24em;
+}
+
+.contents span {
+  margin-left: .3em;
+}
+
+.collection {
+  margin-top: 2.75rem;
+}
+
+.collection + .collection {
+  margin-top: 4rem;
+}
+
+h2 {
+  margin-bottom: 1.05rem;
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  letter-spacing: -.04em;
+  scroll-margin-top: 1rem;
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-card {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 1.15rem;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 0 .2rem .55rem rgb(35 53 44 / 5%);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.project-card:hover {
+  transform: translateY(-.22rem);
+  border-color: #8da697;
+  box-shadow: 0 .8rem 1.6rem rgb(35 53 44 / 11%);
+}
+
+:where(.contents a, .project-card):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.thumbnail {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 900 / 560;
+  border-bottom: 1px solid rgb(23 47 41 / 10%);
+  border-radius: 1.1rem 1.1rem 0 0;
+  background: #dce8df;
+  object-fit: cover;
+}
+
+.card-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: 1.25rem 3.45rem 1.5rem 1.25rem;
+}
+
+.card-copy h3 {
+  font-size: clamp(1.38rem, 2.05vw, 1.8rem);
+  line-height: 1.08;
+  letter-spacing: -.035em;
+}
+
+.card-copy p {
+  max-width: 35ch;
+  margin-top: .55rem;
+  color: var(--secondary-ink);
+  font-size: .93rem;
+  line-height: 1.5;
+}
+
+.install {
+  order: 1;
+  margin-top: .75rem;
+  padding: .2em .65em;
+  border-radius: .3rem;
+  background: #f4ebca;
+  color: #654c19;
+  font-size: .76rem;
+  font-weight: 700;
+}
+
+.card-arrow {
+  position: absolute;
+  right: .95rem;
+  bottom: 1rem;
+  display: grid;
+  width: 2.1rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 1.1rem;
+}
+
+.project-card:is(:hover, :focus-visible) .card-arrow {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+@media (max-width: 56rem) {
+  .library {
+    width: min(100% - 3rem, 73rem);
+  }
+
+  .project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 36rem) {
+  .library {
+    width: calc(100% - 2rem);
+    padding-block: 3rem;
+  }
+
+  .masthead {
+    padding-bottom: 1.5rem;
+  }
+
+  .masthead p {
+    max-width: 24rem;
+  }
+
+  .collection,
+  .collection + .collection {
+    margin-top: 2.25rem;
+  }
+
+  .project-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-card {
+    transition: none;
+  }
+}

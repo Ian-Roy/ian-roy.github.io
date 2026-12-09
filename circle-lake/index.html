@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eef2e7"><title>Escape from Circle Lake</title>
+<script>
+window.addEventListener('error', function () {
+  if (document.documentElement.dataset.gameReady) return;
+  var status = document.getElementById('status');
+  if (status) status.textContent = 'The game could not start. Please refresh the page and try again.';
+  var button = document.getElementById('launch');
+  if (button) button.disabled = true;
+}, true);
+</script>
+<link rel="stylesheet" href="./styles.css?v=bca1b52fa61c">
+</head>
+<body>
+<header class="top"><a class="brand" href="../">← More adventures</a></header>
+<main class="layout">
+<aside class="adventure-sidebar" aria-label="Adventure menu">
+<div class="sidebar-brand"><h1>Escape from <em>Circle Lake</em></h1></div>
+<details id="chapter-menu" class="menu-section" open><summary>Chapters</summary><nav id="chapter-list" aria-label="Choose a chapter"></nav></details>
+<details id="tool-menu" class="menu-section" open><summary>Explorer’s tools</summary><div class="tool-grid">
+<button id="paths" class="tool" aria-pressed="true" title="Path tracer" aria-label="Path tracer"><span class="tool-icon" aria-hidden="true">〰</span><span class="tool-name" aria-hidden="true">Trace</span></button><button id="ruler" class="tool" aria-pressed="false" title="Distance ruler" aria-label="Distance ruler"><span class="tool-icon" aria-hidden="true">⌁</span><span class="tool-name" aria-hidden="true">Ruler</span></button><button id="opposite" class="tool" aria-pressed="false" title="Compass: opposite shore" aria-label="Compass: opposite shore"><span class="tool-icon" aria-hidden="true">✥</span><span class="tool-name" aria-hidden="true">Compass</span></button><button id="safe" class="tool" aria-pressed="false" title="Safe shore" aria-label="Safe shore"><span class="tool-icon" aria-hidden="true">◔</span><span class="tool-name" aria-hidden="true">Safe shore</span></button>
+<button id="inner" class="tool" aria-pressed="false" title="Inner circle" aria-label="Inner circle"><span class="tool-icon" aria-hidden="true">◎</span><span class="tool-name" aria-hidden="true">Circles</span></button><button id="route-tool" class="tool" aria-pressed="false" title="Plan a route" aria-label="Plan a route" hidden><span class="tool-icon" aria-hidden="true">⌁</span><span class="tool-name" aria-hidden="true">Plan route</span></button><button id="replay-tool" class="tool" aria-pressed="false" title="Replay inspector" aria-label="Replay inspector"><span class="tool-icon" aria-hidden="true">◴</span><span class="tool-name" aria-hidden="true">Replay</span></button></div></details>
+<details id="tool-guide" class="menu-section"><summary>How to use the tools</summary>
+<div class="guide-entries">
+<p>Tap a tool to turn it on or off. A lock opens a short lesson.</p>
+<details name="tool-help"><summary>Steer and circle</summary><p>In chapters 4–6, hold an arrow or use the touch stick to row. Move away from the middle, then press Circle ↶ or Circle ↷ once. The boat keeps looping at that distance from the middle. Take the oars or set a heading to leave the loop. Stop oars lets Moss keep running. Pause gives you both a break.</p></details>
+<details name="tool-help"><summary>Trace</summary><p>Your wake is a solid cream line on the water. Moss leaves a dotted trail on the bank. In straight races the faint lines preview the landing you’ve picked. In steering races they show where you’ve just been.</p></details>
+<details name="tool-help"><summary>Ruler</summary><p>Pick a landing and compare the straight trip across the water with Moss’s shorter way around the bank. Each tick along his route is one lake radius. While you steer, the ruler measures toward the bank straight out from your boat, or in the direction of your next planned point.</p></details>
+<details name="tool-help"><summary>Compass</summary><p>Start at Moss and follow the gold line through the middle to the star. That’s the opposite bank. While you circle, watch for your boat to come between the middle and the star.</p></details>
+<details name="tool-help"><summary>Safe shore</summary><p>Look just outside the bank. A solid green stretch marks a landing you can reach first if you row straight there at full speed now. Along the dotted red stretches Moss could get there in time. Try steering to a new position and watch the solid stretch change.</p></details>
+<details name="tool-help"><summary>Circles</summary><p>The dashed ring marks where you and Moss take the same time for a lap. Inside it you can gain on him by circling. Open Compare circles to draw your own dotted loop. The Circle buttons follow the loop through your boat’s current position.</p></details>
+<details name="tool-help"><summary>Plan route</summary><p>In chapters 4–6, tap the water to lay down numbered points before you launch. For a repeatable launch, set just one point, row there, then press Circle. Each extra point adds a straight leg. If your last point is in the water, the boat waits there. Steer or press Circle to take over.</p></details>
+<details name="tool-help"><summary>Replay</summary><p>After a trip, press Replay or move the time marker to inspect a turn. Switch on Trace to see the paths. After two trips in the same chapter, Compare previous adds the earlier paths in purple.</p></details>
+</div></details>
+<details class="menu-section" id="journal-menu"><summary>Explorer’s journal</summary><nav id="journal-entries" aria-label="Journal pages"></nav></details>
+<div class="sidebar-actions"><button id="settings-open" class="small">⚙ Settings</button></div>
+<select id="chapter-select" aria-label="Choose a chapter" hidden></select>
+</aside>
+<section id="chapter-intro" class="chapter-intro" aria-labelledby="chapter-title">
+<div class="intro-card"><div class="chapter-top"><span id="chapter-label"></span><span id="speed-label"></span></div><h2 id="chapter-title"></h2><p id="chapter-copy"></p><p id="chapter-invitation"></p><div id="speed-comparison" class="speed-comparison"></div><p id="instructions" class="intro-instructions"></p><button id="intro-continue" class="primary">Let’s play →</button> <button id="sketch-open" class="secondary" hidden>See the sand map</button></div>
+</section>
+<section id="game-panel" class="play" aria-label="Lake and game controls" hidden>
+<div class="play-heading"><button id="story-toggle" class="small">Chapter story</button><span id="current-chapter"></span><button id="journal-open-field" class="small">Journal ✦</button></div>
+<p id="speed-reminder" class="speed-reminder"></p><details id="challenge-record" class="challenge-record" hidden><summary id="record-summary"></summary><p id="record-speeds"></p></details><div class="lake-wrap"><svg id="lake" viewBox="18 18 564 564" tabindex="0" role="application" aria-label="Lake. In straight-line chapters, click the shore or use left and right arrow keys to choose a landing spot. In steering chapters, use the arrow keys or the steering controls. The optional Plan route tool lets you add points before rowing."></svg><div id="joystick" class="joystick" hidden aria-hidden="true"><span class="joystick-knob"></span></div></div>
+<div class="game-actions">
+<div class="rowing-bar" role="group" aria-label="Rowing actions">
+<button id="launch" class="primary launch-button" aria-label="Start rowing" disabled>▶ Start rowing</button>
+<button id="pause" class="primary" hidden>Pause</button>
+<button id="reset" class="small" aria-label="Start a new attempt" title="Start a new attempt">↺ Restart</button>
+<div id="circle-controls" role="group" aria-label="Circle at your current distance from the middle" hidden>
+<button id="orbit-left" class="small" aria-label="Circle counterclockwise" aria-pressed="false">Circle ↶</button>
+<button id="orbit-right" class="small" aria-label="Circle clockwise" aria-pressed="false">Circle ↷</button>
+<button id="steering-stop" class="small">Stop oars</button></div>
+</div>
+<div id="steering-controls" hidden>
+<div class="pad" role="group" aria-label="Hold a direction to row"><button data-move="up" aria-label="Row up">↑</button><button data-move="left" aria-label="Row left">←</button><button data-move="down" aria-label="Row down">↓</button><button data-move="right" aria-label="Row right">→</button></div>
+<details id="heading-controls"><summary>Set heading</summary><div class="heading-fields"><label>Degrees <input id="heading" type="number" value="0" step="1" aria-describedby="heading-key"></label><button id="heading-go" class="small">Row on heading</button><small id="heading-key">0° up · 90° right · 180° down · 270° left</small></div></details>
+</div>
+<p id="status" class="status" role="status">Choose a spot on the shore.</p>
+<div id="after" class="after" hidden><button id="investigate" class="secondary" hidden>Open an investigation ✦</button><button id="next" class="primary" hidden>Next chapter →</button><button id="victory-replay" class="secondary" hidden>↻ Watch escape</button></div>
+</div>
+<div id="tool-readout" class="map-key" aria-label="Lake measurements" hidden>
+<span id="ruler-reading" hidden></span><span id="safe-reading" hidden></span></div>
+<div id="route-panel" class="precision-panel route-panel" hidden><strong>Plan your route</strong><p id="route-status" role="status">Tap the water to add your first point.</p><div class="actions"><button id="route-undo" class="small">Undo last point</button><button id="route-clear" class="small">Clear route</button></div><details><summary>Add a point with coordinates</summary><p>The middle is (0, 0). The right bank is (1, 0) and the top bank is (0, −1).</p><div class="route-coordinates"><label>Left / right <input id="route-x" type="number" min="-1" max="1" step="0.01" value="0"></label><label>Up / down <input id="route-y" type="number" min="-1" max="1" step="0.01" value="0"></label><button id="route-add" class="small">Add point</button></div></details></div>
+<details id="inner-panel" class="precision-panel circle-settings" hidden><summary>Compare circles</summary><p id="ring-reading"></p><label>Dotted loop radius <input id="inner-radius" type="number" min="0.01" max="1" step="0.01" value="0.25" aria-label="Comparison circle radius in lake radii"> lake radii</label></details>
+<div id="replay-panel" class="replay-panel" hidden><span id="replay-label">Finish an attempt to replay it.</span><div><button id="replay-play" class="small" disabled>▶ Replay</button><button id="compare-prev" class="small" aria-pressed="false" disabled>Compare previous</button><label>Time <input id="replay-time" type="range" min="0" max="1000" value="0" disabled aria-label="Replay position"></label></div></div>
+</section>
+</main>
+<dialog id="tool-lesson" aria-labelledby="lesson-title"><div class="journal-inner"><div class="journal-header"><div><p class="eyebrow">EXPLORER’S TOOLS ✳</p><h2 id="lesson-title"></h2></div><button id="lesson-close" class="close" aria-label="Close tool lesson">×</button></div><div id="lesson-content" class="lesson-content"></div></div></dialog>
+<dialog id="settings"><div class="journal-inner"><div class="journal-header"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Settings</h2></div><button id="settings-close" class="close" aria-label="Close settings">×</button></div><div class="settings-body"><fieldset><legend>Touch joystick</legend><p>Choose which side of the lake your thumbstick sits on.</p><label><input type="radio" name="hand" value="left"> Left hand</label> <label><input type="radio" name="hand" value="right"> Right hand</label></fieldset><details class="testing-settings"><summary>Testing</summary><p>All chapters are available to explore. Add every tool to your collection.</p><button id="unlock-all" class="secondary">Unlock all tools</button><p id="unlock-status" role="status"></p></details></div></div></dialog>
+<dialog id="journal" aria-labelledby="journal-title"><div class="journal-inner"><div class="journal-header"><div><p class="eyebrow">NOTES FROM CIRCLE LAKE</p><h2>Explorer’s journal <span>✳</span></h2></div><button id="journal-close" class="close" aria-label="Close journal">×</button></div><div class="journal-body"><h3 id="journal-title" tabindex="-1">How can a slower boat win?</h3><p id="journal-copy"></p><div id="experiment"></div><div class="journal-actions"><button id="journal-back" class="secondary">← Journal contents</button><button id="journal-done" class="primary">Back to the lake →</button></div></div></div></dialog>
+
+<script type="module" src="./app.js?v=a13bf540c16e"></script>
+</body></html>

@@ -45,7 +45,7 @@ The cover and ending also link to **Roll a Goal!**, a replayable final hunt. Its
 
 The title and first short sentence appear initially; **More story** expands the remaining prose. Landscape places this compact reading column beside the interaction. Longer puzzles scroll inside their own frame. Translucent page-turn arrows remain visible at the book edges and become clearer after inactivity, hover, or keyboard focus. On narrow screens they straddle the frame edge so they do not cover the fraction controls. Portrait still works, but landscape is the primary optimized layout for this edition.
 
-All imports and assets use relative paths, and navigation uses URL hashes, so `/goal-units/` can be served directly by GitHub Pages without rewrite rules or a build step. The existing repository homepage is not replaced.
+All imports and assets use relative paths, and navigation uses URL hashes, so `/goal-units/` can be served directly by GitHub Pages without rewrite rules or a build step. The repository homepage links to the book in its project index.
 
 ## Checks
 
