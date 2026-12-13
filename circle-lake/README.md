@@ -6,7 +6,7 @@ The game is a static site with no account or backend. From the repository root, 
 
 ## Chapters and controls
 
-All six chapters are available from the start. Each has a dismissible introduction, and players can retry without a limit. The monster starts at a random point on the shore on each attempt.
+All six chapters are available from the start. Each opens with a short introduction and an optional story. **How to play** introduces rowing, the tools, and the journal. On phones, use **Chapters** and **Tools** at the top. On larger screens, both stay in the sidebar. Players can retry without a limit. The monster starts at a random point on the shore on each attempt.
 
 | Chapter | Monster speed | Boat |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ All six chapters are available from the start. Each has a dismissible introducti
 
 In chapters 1–3, select a shore point and press **Start rowing**. To aim with a keyboard, focus the lake and use the left and right arrow keys. Pressing Start before choosing a point displays a reminder.
 
-In chapters 4–6, start rowing and steer with the arrow keys, on-screen direction buttons, or the touch joystick. Tapping the lake during a run does not steer. Touch players can choose a left- or right-hand joystick in Settings.
+In chapters 4–6, start rowing and steer with the arrow keys or drag the touch joystick. The joystick sits below the lake in portrait and beside it in landscape. Let go to stop rowing. **More steering** has on-screen direction buttons, and Settings lets you put the joystick under either thumb.
 
 The steering controls also offer a fixed heading (0° up, 90° right, 180° down, 270° left) and clockwise or counterclockwise circles at the boat's current radius. Move away from the center before choosing a circle. **Stop oars**, another steering input, or pausing cancels a fixed heading or circle.
 
@@ -27,7 +27,7 @@ Chapter 6 saves the highest speed the player has beaten there. A loss leaves the
 
 ## Explorer’s tools
 
-Trace and Replay are unlocked from the start, as is Plan route in chapters 4–6. The sidebar’s **How to use the tools** section explains each tool and how to circle. Circle buttons sit beside Start rowing in steering chapters. Open **Set heading** to enter an exact direction. The other four tools unlock through short, retryable multiple-choice activities. Completing an activity unlocks and activates its tool. Select an unlocked tool to turn it on or off; unlocks persist independently of the active selection and chapter completion.
+Trace and Replay are unlocked from the start, as is Plan route in chapters 4–6. The **How to use the tools** section explains each tool and how to circle. Circle buttons appear once you start rowing in steering chapters. Open **More steering → Set heading** to enter an exact direction. The other four tools unlock through short, retryable multiple-choice activities. Completing an activity unlocks and activates its tool. Select an unlocked tool to turn it on or off; unlocks persist independently of the active selection and chapter completion.
 
 - **Trace** shows the travelers' paths. During free steering, the live trace shows the most recent 240 simulation steps; Replay retains the full recorded trip.
 - **Ruler** compares the boat's direct distance with the monster's shore distance.
@@ -41,7 +41,7 @@ Trace and Replay are unlocked from the start, as is Plan route in chapters 4–6
 
 The Ruler starts with a measuring cord. An optional foldout shows how bending one radius of cord along the bank marks a one-radian turn at the middle. Players can lay successive cords on a diagram in the journal, even if they skip the tool. The shore investigation revisits the cord after the player has seen half the shore unroll and met π.
 
-The collapsible **Explorer’s journal** opens each available investigation directly. After two consecutive tags in one chapter, the result offers one optional clue. Chapters 1 and 2 suggest Ruler and Compass. Chapter 3 offers the footprint investigation, whose final page completes the chapter. Chapters 4 and 5 offer a comparison of two small loops, with a separate sand map for players who want to study the exits. An uninterrupted run of wins through chapter 4 leaves that discovery for chapter 5. An abandoned start leaves the streak alone, and an escape clears it for that chapter.
+The **Journal** opens each available investigation directly. After two consecutive tags in one chapter, the game offers an optional clue next to the race controls. Chapters 1 and 2 suggest Ruler and Compass. Chapter 3 offers the shore map. **Open shore map** stays available at the lake after you dismiss the clue, retry, or return later. The final page of that investigation completes chapter 3. Chapters 4 and 5 offer a comparison of two small loops, with a separate sand map for players who want to study the exits. An uninterrupted run of wins through chapter 4 leaves that discovery for chapter 5. An abandoned start leaves the streak alone, and an escape clears it for that chapter.
 
 A chapter 5 win offers the measured comparison of a radial dash and a tangent. Chapter 6 suggests Circles after two tags. Players can read the five-page record-board proof in chapter 6 and are invited to it after an escape. It derives the radial-dash limit and explains why halving the remaining speed gap always leaves a positive gap in the ideal sequence.
 

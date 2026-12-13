@@ -12,6 +12,15 @@ const evaluate=async expression=>{const r=await send('Runtime.evaluate',{express
 const wait=async (expr,description)=>{const limit=Date.now()+7000;while(Date.now()<limit){if(await evaluate(expr))return;await new Promise(r=>setTimeout(r,40));}throw new Error(`Timed out: ${description}`);};
 const clickAt=async (x,y)=>{await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});};
 const click=async selector=>{const box=await evaluate(`(async()=>{await document.fonts.ready;const el=document.querySelector(${JSON.stringify(selector)}); if(!el)throw Error('missing element');el.scrollIntoView({block:'center',behavior:'instant'});await new Promise(requestAnimationFrame);const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,disabled:el.disabled,visible:!!el.getClientRects().length};})()`);assert.ok(box.visible&&!box.disabled,`${selector} is visible and usable`);const hit=await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)}),hit=document.elementFromPoint(${box.x},${box.y});return {ok:!!hit&&(hit===el||el.contains(hit)),tag:hit?.outerHTML?.slice(0,180)};})()`);assert.ok(hit.ok,`${selector} receives click, got ${hit.tag}`);await clickAt(box.x,box.y);};
+const tapAt=async (x,y)=>{
+  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+};
+const withTools=async action=>{
+  await click('#tools-open');
+  await action();
+  await click('#mobile-menu-close');
+};
 const unlock=async (id, answer)=>{
   await click('#'+id);assert.equal(await evaluate(`document.querySelector('#tool-lesson').open`),true,'locked tool offers an activity');
   await click('#lesson-start');
@@ -82,10 +91,14 @@ try {
     }
     await wait(`document.querySelector('#launch').getAttribute('aria-label') === 'Try again'`,'race finishes');
     const message=await evaluate(`document.querySelector('#status').textContent`);
-    assert.match(message,chapter<2?/You made it/:/monster reached/);
+    assert.match(message,chapter<2?/You made it/:/Tagged at the bank/);
     if(chapter<2){assert.equal(await evaluate(`document.querySelector('.victory-runner').getAttribute('display')`),null,'every winning straight chapter shows the escape');assert.equal(await evaluate(`document.querySelector('#victory-replay').hidden`),false,'escape scene can be replayed');}
     if(chapter===0){
       assert.ok(await evaluate(`JSON.parse(localStorage.getItem('circle-lake-progress-v1')).completed.includes(0)`),'victory is saved');
+      await click('#notice-dismiss');
+      assert.equal(await evaluate(`document.querySelector('#race-notice').hidden`),true,'result notice can be dismissed');
+      await click('#result-open');
+      assert.equal(await evaluate(`document.querySelector('#after').hidden`),false,'race result restores the victory actions');
       assert.equal(await evaluate(`document.querySelector('.victory-runner').getAttribute('display')`),null,'runner appears after escape');
       assert.equal(await evaluate(`document.querySelector('.boat-passenger').getAttribute('display')`),'none','passenger leaves boat after winning');
       await click('#replay-tool');assert.equal(await evaluate(`document.querySelector('#replay-play').disabled`),false);await click('#replay-play');assert.equal(await evaluate(`document.querySelector('.victory-runner').getAttribute('display')`),'none','replay clears decorative victory');await click('#replay-tool');
@@ -107,7 +120,7 @@ try {
   assert.notEqual(await evaluate(`document.querySelector('.monster-sprite').getAttribute('transform')`),initial,'new attempt randomizes monster');
   await evaluate(`document.querySelector('#chapter-select').value='3';document.querySelector('#chapter-select').dispatchEvent(new Event('change',{bubbles:true}))`);
   assert.ok(await evaluate(`document.querySelector('#speed-label').textContent.includes('3.25×')`),'free-steering chapter shows the 3.25× monster');
-  assert.match(await evaluate(`document.querySelector('#instructions').textContent`),/Plan route/,'chapter introduction explains route planner');
+  assert.match(await evaluate(`document.querySelector('#instructions').textContent`),/arrow keys/,'chapter introduction explains steering');
   await click('#intro-continue');
   assert.equal(await evaluate(`document.querySelector('#route-tool').dataset.unlocked`),'true','route tool is unlocked');
   assert.equal(await evaluate(`document.querySelector('#route-tool').getAttribute('aria-pressed')`),'false','route tool is optional');
@@ -118,14 +131,14 @@ try {
   await evaluate(`document.querySelector('#route-panel details').open=true;document.querySelector('#route-x').value='0.1';document.querySelector('#route-y').value='0'`);await click('#route-add');
   await evaluate(`document.querySelector('#route-x').value='0.1';document.querySelector('#route-y').value='0.1'`);await click('#route-add');
   assert.equal(await evaluate(`document.querySelectorAll('.planned-route circle').length`),2,'multiple route points appear in order');
-  await click('#launch');await wait(`document.querySelector('#status').textContent.includes('Route complete')`,'boat follows both route points');
+  await click('#launch');await wait(`document.querySelector('#mode-readout').textContent.includes('Route complete')`,'boat follows both route points');
   assert.ok(await evaluate(`document.querySelector('#route-panel').hidden && document.querySelector('#replay-panel').hidden && !document.querySelector('#orbit-left').disabled`),'steering stays available after the final waypoint');
   const plannedBoat=await evaluate(`document.querySelector('.boat-sprite').getAttribute('transform')`);assert.match(plannedBoat,/translate\(321,321\)/,'planned route ends at second point');
   const ignoredTap=await lakePoint(true,45);await clickAt(ignoredTap.x,ignoredTap.y);await new Promise(r=>setTimeout(r,250));
   assert.equal(await evaluate(`document.querySelector('.boat-sprite').getAttribute('transform')`),plannedBoat,'lake clicks do not steer during a run');
   await click('#reset');await evaluate(`document.querySelector('#route-x').value='0.6';document.querySelector('#route-y').value='0'`);await click('#route-add');await click('#launch');
-  await wait(`document.querySelector('#status').textContent.includes('Following')`,'planned route starts');
-  await click('#steering-stop');assert.match(await evaluate(`document.querySelector('#status').textContent`),/Oars still/,'manual controls cancel route');
+  await wait(`document.querySelector('#mode-readout').textContent.includes('Following')`,'planned route starts');
+  await click('#steering-stop');assert.match(await evaluate(`document.querySelector('#mode-readout').textContent`),/Oars still/,'manual controls cancel route');
   await click('#reset');await click('#route-tool');await click('#launch');
   const before=await evaluate(`document.querySelector('.boat-sprite').getAttribute('transform')`);
   const scrollBefore=await evaluate(`window.scrollY`);
@@ -149,7 +162,7 @@ try {
   const startTrace=await evaluate(`document.querySelector('.boat-trace').getAttribute('d') || ''`);
   await evaluate(`document.querySelector('#replay-time').value='1000';document.querySelector('#replay-time').dispatchEvent(new Event('input',{bubbles:true}))`);
   assert.ok((await evaluate(`(document.querySelector('.boat-trace').getAttribute('d') || '').length`))>startTrace.length,'replay reveals only the path up to the selected time');
-  await click('#replay-tool');await click('#reset');
+  await click('#replay-tool');await click('#launch');
   await click('#journal-open-field');await click('[data-page="pi"]');assert.match(await evaluate(`document.querySelector('#journal-title').textContent`),/best landing/);
   await click('#pi-next');const arcStart=await evaluate(`document.querySelector('.unwrap-curve').getAttribute('d')`);await wait(`document.querySelector('.unwrap-curve').getAttribute('d') !== ${JSON.stringify(arcStart)}`,'shore unwraps');await click('#replay-unwrap');assert.ok(await evaluate(`!!document.querySelector('.unwrap-curve').getAttribute('d')`),'unwrap animation can be replayed');await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await click('#replay-unwrap');const stillPath=await evaluate(`document.querySelector('.unwrap-curve').getAttribute('d')`);await new Promise(r=>setTimeout(r,100));assert.equal(await evaluate(`document.querySelector('.unwrap-curve').getAttribute('d')`),stillPath,'reduced motion shows the final diagram without animation');await send('Emulation.setEmulatedMedia',{features:[]});await click('#pi-next');assert.match(await evaluate(`document.querySelector('#journal-title').textContent`),/π \(pi\)/);await click('#pi-next');await click('[data-cord="3"]');assert.match(await evaluate(`document.querySelector('.field-caption').textContent`),/π radians/);await click('#pi-next');assert.match(await evaluate(`document.querySelector('#experiment').textContent`),/3.25/);await click('#pi-next');await click('#try-steering');
   assert.equal(await evaluate(`document.querySelector('#chapter-title').textContent`),'A boat that can steer');
@@ -159,11 +172,11 @@ try {
   await click('#intro-continue');await click('#story-toggle');assert.equal(await evaluate(`document.querySelector('#chapter-intro').hidden`),false,'story can be reopened');await click('#intro-continue');
   await send('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:true});
   assert.equal(await evaluate(`document.documentElement.scrollWidth>innerWidth`),false,'landscape fits viewport');
-  await click('#inner');assert.equal(await evaluate(`document.querySelector('#inner-panel').hidden`),false,'inner circle has a control');
-  for(const [tool, answer] of [['ruler',0],['opposite',1]]) {await unlock(tool,answer);assert.equal(await evaluate(`document.querySelector('#${tool}').getAttribute('aria-pressed')`),'true',`${tool} toggles on`);}
+  await withTools(()=>click('#inner'));assert.equal(await evaluate(`document.querySelector('#inner-panel').hidden`),false,'inner circle has a control');
+  for(const [tool, answer] of [['ruler',0],['opposite',1]]) {await withTools(()=>unlock(tool,answer));assert.equal(await evaluate(`document.querySelector('#${tool}').getAttribute('aria-pressed')`),'true',`${tool} toggles on`);}
   assert.ok(await evaluate(`(()=>{const line=document.querySelector('.compass-line');return Math.abs(+line.getAttribute('x1') + +line.getAttribute('x2') - 600)<1e-8 && Math.abs(+line.getAttribute('y1') + +line.getAttribute('y2') - 600)<1e-8;})()`),'compass diameter passes through the lake center');
   assert.ok(await evaluate(`Number(document.querySelector('.safe-band circle').getAttribute('r'))>210 && !!(document.querySelector('.map-traces').compareDocumentPosition(document.querySelector('.map-compass')) & Node.DOCUMENT_POSITION_FOLLOWING)`),'the safe band and compass stay clear of the traces');
-  await click('#replay-tool');assert.ok(await evaluate(`document.querySelector('#replay-panel').hidden`),'empty replay controls stay off the lake');await click('#replay-tool');
+  await withTools(()=>click('#replay-tool'));assert.ok(await evaluate(`document.querySelector('#replay-panel').hidden`),'empty replay controls stay off the lake');await withTools(()=>click('#replay-tool'));
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   const layout=await evaluate(`(()=>{document.querySelector('#lake').scrollIntoView({block:'center',behavior:'instant'});const lake=document.querySelector('#lake').getBoundingClientRect(),button=document.querySelector('#launch').getBoundingClientRect();return {overflow:document.documentElement.scrollWidth>innerWidth,lakeBottom:lake.bottom,buttonTop:button.top,buttonBottom:button.bottom,viewport:innerHeight};})()`);
   assert.equal(layout.overflow,false,'mobile layout does not overflow');
@@ -174,12 +187,12 @@ try {
   assert.equal(await evaluate(`document.querySelector('#launch').disabled`),false,'mobile shore selection enables rowing');
   await click('#launch');await wait(`document.querySelector('#launch').getAttribute('aria-label') === 'Try again'`,'mobile race finishes');
   assert.match(await evaluate(`document.querySelector('#status').textContent`),/You made it/);
-  await click('#replay-tool');
+  await withTools(()=>click('#replay-tool'));
   for(const [width,height] of [[390,844],[844,390]]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
     assert.ok(await evaluate(`(()=>{const panel=document.querySelector('#replay-panel').getBoundingClientRect(),slider=document.querySelector('#replay-time').getBoundingClientRect();return slider.width>0 && slider.left>=panel.left && slider.right<=panel.right;})()`),'visible replay controls fit the panel');
   }
-  await click('#replay-tool');
+  await withTools(()=>click('#replay-tool'));
   // Drive a legal 4× escape through the same precision controls offered to players.
   await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await evaluate(`document.querySelector('#chapter-select').value='3';document.querySelector('#chapter-select').dispatchEvent(new Event('change',{bubbles:true}))`);await click('#intro-continue');await click('#launch');
@@ -242,7 +255,7 @@ try {
   await click('#intro-continue');await click('#launch');
   await rowToMoss();
   await wait(`document.querySelector('#launch').getAttribute('aria-label') === 'Try again'`,'challenge loss finishes');
-  assert.match(await evaluate(`document.querySelector('#status').textContent`),/monster reached/,'direct pursuit is a loss');
+  assert.match(await evaluate(`document.querySelector('#status').textContent`),/Tagged at the bank/,'direct pursuit is a loss');
   assert.equal(await evaluate(`JSON.parse(localStorage.getItem('circle-lake-progress-v1')).bestChallenge`),4,'loss does not change the record');
   await click('#launch');assert.match(await evaluate(`document.querySelector('#record-speeds').textContent`),/4\.070796/,'loss retries at the same challenge speed');
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
@@ -251,28 +264,103 @@ try {
   assert.equal(await evaluate(`document.querySelector('.victory-runner').getAttribute('display')`),null,'reduced motion shows the final victory scene');
   const stillRunner=await evaluate(`document.querySelector('.victory-runner').getAttribute('transform')`);await new Promise(r=>setTimeout(r,100));assert.equal(await evaluate(`document.querySelector('.victory-runner').getAttribute('transform')`),stillRunner,'victory scene does not animate with reduced motion');
   await send('Emulation.setEmulatedMedia',{features:[]});
-  // Exercise touch steering and persisted settings on a touch-capable portrait device.
+  // Real touch sequences, without auto-scrolling, in both phone orientations.
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
   await evaluate(`document.documentElement.dataset.testReload='old';location.reload()`);
   await wait(`document.documentElement?.dataset.gameReady === 'true' && !document.documentElement.dataset.testReload`,'touch game loaded');
-  await evaluate(`document.querySelector('#chapter-menu').open=true;document.querySelector('[data-chapter="3"]').click()`);
+  await click('#intro-guide');
+  assert.match(await evaluate(`document.querySelector('#play-guide').textContent`),/your journal/i,'guide introduces the journal before play');
+  await click('#play-guide-done');
+  await click('#chapters-open');
+  await click('[data-chapter="3"]');
   await click('#intro-continue');await click('#launch');
-  assert.equal(await evaluate(`document.querySelector('#joystick').hidden`),false,'touch joystick appears while rowing');
-  const joystick=await evaluate(`(()=>{const r=document.querySelector('#joystick').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,r:r.width*.35};})()`);
+  assert.equal(await evaluate(`document.querySelector('#steering-controls').open`),false,'precision controls start folded on touch');
+  const joystickBox=()=>evaluate(`(()=>{
+    const stick=document.querySelector('#joystick').getBoundingClientRect();
+    const lake=document.querySelector('#lake').getBoundingClientRect();
+    const pause=document.querySelector('#pause').getBoundingClientRect();
+    return {
+      x:stick.x+stick.width/2,y:stick.y+stick.height/2,r:stick.width*.32,
+      inside:stick.left>=0 && stick.right<=innerWidth && stick.top>=0 && stick.bottom<=innerHeight,
+      disjoint:stick.top>=lake.bottom || stick.right<=lake.left || stick.left>=lake.right,
+      pauseVisible:pause.top>=0 && pause.bottom<=innerHeight
+    };
+  })()`);
+  for(const [width,height] of [[390,844],[320,568],[320,480],[844,390],[568,320]]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+    await evaluate('window.scrollTo(0,0)');
+    const stick=await joystickBox();
+    assert.ok(stick.inside && stick.disjoint && stick.pauseVisible,`stick and pause fit outside the lake at ${width}×${height}`);
+  }
+  const joystick=await joystickBox();
   const touchBefore=await evaluate(`document.querySelector('.boat-sprite').getAttribute('transform')`);
   await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:joystick.x,y:joystick.y,id:1}]});
   await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:joystick.x+joystick.r,y:joystick.y,id:1}]});
   await wait(`document.querySelector('.boat-sprite').getAttribute('transform') !== ${JSON.stringify(touchBefore)}`,'joystick rows the boat');
   await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   assert.equal(await evaluate(`document.querySelector('.joystick-knob').style.transform`),'','joystick recenters on release');
-  await click('#settings-open');await evaluate(`document.querySelector('input[name="hand"][value="right"]').click();document.querySelector('.testing-settings').open=true`);await click('#unlock-all');
-  assert.equal(await evaluate(`JSON.parse(localStorage.getItem('circle-lake-progress-v1')).unlocked.length`),7,'unlock all saves tools');
-  assert.equal(await evaluate(`JSON.parse(localStorage.getItem('circle-lake-progress-v1')).hand`),'right','hand setting saved');
-  await click('#settings-close');
-  await evaluate(`const data=JSON.parse(localStorage.getItem('circle-lake-progress-v1'));data.unlocked.push('watch','zoom','tangent');localStorage.setItem('circle-lake-progress-v1',JSON.stringify(data));document.documentElement.dataset.testReload='old';location.reload()`);await wait(`document.documentElement?.dataset.gameReady === 'true' && !document.documentElement.dataset.testReload`,'settings restored');
+  await withTools(async()=>{
+    await click('#settings-open');
+    await evaluate(`document.querySelector('input[name="hand"][value="right"]').click();document.querySelector('.testing-settings').open=true`);
+    await click('#unlock-all');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('circle-lake-progress-v1')).unlocked.length`),7,'unlock all saves tools');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('circle-lake-progress-v1')).hand`),'right','hand setting saved');
+    await click('#settings-close');
+  });
+  await click('#pause');
+  assert.ok((await joystickBox()).x>284,'right hand setting moves the joystick to the right in landscape');
+  await evaluate(`const data=JSON.parse(localStorage.getItem('circle-lake-progress-v1'));data.unlocked.push('watch','zoom','tangent');localStorage.setItem('circle-lake-progress-v1',JSON.stringify(data));document.documentElement.dataset.testReload='old';location.reload()`);
+  await wait(`document.documentElement?.dataset.gameReady === 'true' && !document.documentElement.dataset.testReload`,'settings restored');
   assert.equal(await evaluate(`document.querySelector('input[name="hand"][value="right"]').checked`),true,'hand setting survives reload');
   assert.equal(await evaluate(`document.querySelectorAll('.tool.unlocked').length`),7,'tool unlocks survive reload');
-  assert.equal(await evaluate(`document.querySelector('#joystick').classList.contains('right')`),true,'joystick moves to the right');
+  assert.equal(await evaluate(`document.querySelector('#game-panel').classList.contains('right-stick')`),true,'right handed layout survives reload');
+
+  // Chapter 3 surfaces its clue in the visible race area and keeps it after dismissal or reload.
+  await send('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await evaluate(`localStorage.removeItem('circle-lake-progress-v1');document.documentElement.dataset.testReload='old';location.reload()`);
+  await wait(`document.documentElement?.dataset.gameReady === 'true' && !document.documentElement.dataset.testReload`,'clean chapter 3 playthrough');
+  await click('#chapters-open');await click('[data-chapter="2"]');await click('#intro-continue');
+  for(let attempt=0;attempt<2;attempt++){
+    const svg=await evaluate(`(()=>{const r=document.querySelector('#lake').getBoundingClientRect();return {x:r.x+r.width*.75,y:r.y+r.height*.5};})()`);
+    await tapAt(svg.x,svg.y);
+    await wait(`document.querySelector('#announcements').textContent.includes('Landing marked')`,'touch selects a shore point');
+    await click('#launch');
+    await wait(`document.querySelector('#launch').getAttribute('aria-label') === 'Try again'`,'touch race finishes');
+    assert.equal(await evaluate(`document.querySelector('#investigate').hidden`),attempt===0,'clue follows the second landing');
+    if(attempt===0) {
+      await evaluate(`document.documentElement.dataset.testReload='old';location.reload()`);
+      await wait(`document.documentElement?.dataset.gameReady === 'true' && !document.documentElement.dataset.testReload`,'first tag survives reload');
+      await click('#intro-continue');
+    }
+  }
+  assert.match(await evaluate(`document.querySelector('#announcements').textContent`),/The shore map is ready/,'clue is also announced');
+  for(const [width,height] of [[320,568],[320,480],[568,320],[844,390]]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+    await evaluate('window.scrollTo(0,0)');
+    assert.ok(await evaluate(`(()=>{
+      const b=document.querySelector('#investigate'),r=b.getBoundingClientRect();
+      const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return r.top>=0 && r.bottom<=innerHeight && b.contains(hit);
+    })()`),`shore clue is fully visible without scrolling at ${width}×${height}`);
+  }
+  await click('#notice-dismiss');
+  assert.equal(await evaluate(`document.activeElement.id`),'shore-clue','dismissing the clue leaves a focused shortcut');
+  await click('#launch');
+  assert.equal(await evaluate(`document.querySelector('#shore-clue').hidden`),false,'clue remains after retry');
+  await evaluate(`document.documentElement.dataset.testReload='old';location.reload()`);
+  await wait(`document.documentElement?.dataset.gameReady === 'true' && !document.documentElement.dataset.testReload`,'shore clue survives reload');
+  await click('#intro-continue');await click('#shore-clue');
+  assert.match(await evaluate(`document.querySelector('#journal-title').textContent`),/best landing/);
+  await click('#journal-close');
+  const landing=await lakePoint(true);
+  await tapAt(landing.x,landing.y);
+  await wait(`document.querySelector('#announcements').textContent.includes('Landing marked')`,'third landing selected by touch');
+  await click('#launch');
+  await wait(`document.querySelector('#launch').getAttribute('aria-label') === 'Try again'`,'third touch race finishes');
+  assert.equal(await evaluate(`document.querySelector('#investigate').hidden`),true,'third tag keeps the shortcut without repeating the clue');
+  await send('Emulation.setTouchEmulationEnabled',{enabled:false});
   // A hint follows the second tag even if a player leaves and comes back.
   await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});

@@ -62,12 +62,71 @@ const keys = new Set<string>();
 let joystickVector:[number,number]=[0,0], joystickPointer:number|null=null;
 const touchDevice=matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0;
 const joystick=$('joystick');
-function clearJoystick(){joystickVector=[0,0];joystickPointer=null;joystick.querySelector<HTMLElement>('.joystick-knob')!.style.transform='';}
-function updateRowControls(){
-  for(const button of document.querySelectorAll<HTMLButtonElement>('#circle-controls button, .pad button, #heading-go')) button.disabled=!running || paused;
-  joystick.hidden=!(touchDevice && isFreeLevel() && running && !paused);joystick.classList.toggle('right',progress.hand==='right');}
+const gamePanel=$('game-panel');
 const dialog = $<HTMLDialogElement>('journal');
 const lessonDialog = $<HTMLDialogElement>('tool-lesson');
+const settings=$<HTMLDialogElement>('settings');
+const mobileMenu=$<HTMLDialogElement>('mobile-menu');
+const playGuide=$<HTMLDialogElement>('play-guide');
+const compactLayout=matchMedia('(max-width: 800px), (max-height: 540px) and (orientation: landscape), (max-width: 1050px) and (pointer: coarse)');
+const status=$('status');
+let steeringTipSeen=false;
+
+function announce(message:string) {
+  const region=$('announcements');
+  if(region.textContent!==message) region.textContent=message;
+}
+function updateShoreClue() {
+  const notice=$('race-notice');
+  const clueAlreadyOffered=!notice.hidden && $('investigate').dataset.page==='pi' && !$('investigate').hidden;
+  $('shore-clue').hidden=level!==2 || !hasShoreNotes() || progress.completed.includes(2) || running || clueAlreadyOffered;
+}
+function showNotice(message:string, tone='tip', heading='') {
+  status.textContent=message;
+  if(heading) {
+    const title=document.createElement('strong');
+    title.textContent=heading;
+    status.prepend(title);
+  }
+  const notice=$('race-notice');
+  notice.dataset.tone=tone;
+  notice.hidden=false;
+  announce(heading ? heading+'. '+message : message);
+  updateShoreClue();
+}
+function clearNotice() {
+  $('race-notice').hidden=true;
+  $('result-open').hidden=true;
+  status.textContent='';
+  $('after').hidden=true;
+  announce('');
+  updateShoreClue();
+}
+function showMode(message='') {
+  const mode=$('mode-readout');
+  mode.hidden=!message;
+  if(mode.textContent!==message) mode.textContent=message;
+}
+function clearJoystick() {
+  const pointer=joystickPointer;
+  joystickVector=[0,0];
+  joystickPointer=null;
+  if(pointer!==null && joystick.hasPointerCapture(pointer)) joystick.releasePointerCapture(pointer);
+  joystick.querySelector<HTMLElement>('.joystick-knob')!.style.transform='';
+}
+function updateRowControls() {
+  const steering=isFreeLevel() && running;
+  for(const button of document.querySelectorAll<HTMLButtonElement>('#circle-controls button, .pad button, #heading-go')) button.disabled=!steering || paused;
+  $('circle-controls').hidden=!steering;
+  $('steering-controls').hidden=!steering;
+  $('steer-zone').hidden=!(touchDevice && steering);
+  $('steer-zone').classList.toggle('is-paused',paused);
+  gamePanel.classList.toggle('touch-steering',touchDevice && steering);
+  gamePanel.classList.toggle('right-stick',touchDevice && progress.hand==='right');
+}
+function pauseForReading() {
+  if(running && isFreeLevel() && !paused) $('pause').click();
+}
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const map = (p: [number, number]): [number, number] => [300 + p[0] * 210, 300 + p[1] * 210];
 const xy = (a: number, r = 1) => map(point(a, r));
@@ -148,7 +207,7 @@ function playVictory(){
   if(reduced.matches){draw(1);return;}draw(0);victoryTimer=d3.timer(elapsed=>{const t=Math.min(1,elapsed/2200);draw(t);if(t===1){victoryTimer?.stop();victoryTimer=null;}});
 }
 let boatHeading=-Math.PI/2, monsterFacingRight=1;
-const hit = g.append('rect').attr('class','lake-hit').attr('x',0).attr('y',0).attr('width',600).attr('height',600).attr('fill','transparent').style('cursor','crosshair').attr('aria-hidden','true');
+const hit = g.append('rect').attr('class','lake-hit').attr('x',0).attr('y',0).attr('width',600).attr('height',600).attr('fill','transparent').attr('aria-hidden','true');
 const line = d3.line<[number,number]>();
 function pos(sel: d3.Selection<SVGGElement,unknown,HTMLElement,any>, p:[number,number]) { sel.attr('transform',`translate(${p[0]},${p[1]})`); }
 function arcPath(turn:number, fraction=1) { return shoreTrace([monsterStart,monsterStart+turn*fraction]); }
@@ -186,6 +245,7 @@ function render(t=0) {
   const targetPoint = !isFree && angle!==null ? xy(angle) : null;
   target.attr('display',targetPoint ? null:'none'); if(targetPoint) pos(target,targetPoint);
   const planning=isFree && toolOn('route-tool');
+  svg.classed('can-aim',!running && !finished && (!isFree || planning));
   plannedLayer.attr('display',planning && (!running || routeActive) && !finished && !replayFrame?null:'none');
   const firstPoint=running ? routeIndex : 0;
   const ahead=plannedPoints.slice(firstPoint);
@@ -263,65 +323,187 @@ function updateRecord() {
 }
 function update() {
   const l=levels[level], isFree=isFreeLevel(), speed=currentSpeed(), shownSpeed=Number(speed.toFixed(2))===speed ? String(speed) : '≈'+Number(speed.toFixed(2));
-  svg.classed('free-steering',isFree);
+  svg.attr('aria-label', isFree
+    ? 'Lake. Start rowing to steer. Plan route lets you add points before rowing.'
+    : 'Lake. Tap a bank or use left and right arrows to choose a landing.');
   $('chapter-label').textContent=`CHAPTER 0${level+1}`; $('speed-label').textContent=`MONSTER SPEED · ${shownSpeed}×`;
   $('speed-comparison').innerHTML=`<strong>While you row from the middle to the bank…</strong><div><span>🚣 Boat</span><span class="speed-track"><i style="width:${100/(1+Math.PI)}%"></i></span><b>1 lake radius</b></div><div><span>👣 Moss</span><span class="speed-track monster-speed"><i style="width:${speed/(1+Math.PI)*100}%"></i></span><b>${shownSpeed} radii</b></div><small>One radius is the distance from the middle to the bank.</small>`;
-  $('speed-reminder').textContent=`Speed: boat 1 · monster ${shownSpeed}×${level===3?' (same as chapter 3)':''}`;
+  $('speed-reminder').textContent=`Moss ${shownSpeed}×`;
   updateRecord();
-  $('chapter-title').textContent=l.title; $('chapter-copy').textContent=l.copy; $('chapter-invitation').textContent=l.invitation; $('current-chapter').textContent=`0${level+1} · ${l.title}`;
-  $('instructions').innerHTML=isFree?'<strong>Take the oars.</strong> Start rowing, then steer with the arrow keys, direction buttons or touch stick. Once away from the middle, press <strong>Circle</strong> to hold a loop. To start from the same spot each try, mark it with <strong>Plan route</strong> before you launch.':'<strong>Choose your landing.</strong> Tap the bank, then press Start rowing. You’ll row straight there from the middle.';
+  $('chapter-title').textContent=l.title;
+  $('chapter-hook').textContent=l.hook;
+  $('chapter-reading-label').textContent=level===5?'Read the story and lake record':'Read the chapter story';
+  $('chapter-copy').textContent=l.copy;
+  $('chapter-invitation').textContent=l.invitation;
+  $('current-chapter').textContent=`${level+1}. ${l.title}`;
+  $('story-toggle').setAttribute('aria-label',`Chapter ${level+1} story: ${l.title}`);
+  $('instructions').textContent=isFree
+    ? touchDevice ? 'Start rowing, then drag the stick to steer. Let go to stop.' : 'Start rowing, then hold the arrow keys or direction buttons to steer.'
+    : touchDevice ? 'Tap a landing on the bank, then start rowing.' : 'Click the bank, or focus the lake and press Left or Right. Then start rowing.';
+  $('guide-controls').textContent=isFree
+    ? 'Start rowing and steer with the touch stick or arrow keys. Row a little way from the middle first to use either Circle button. More steering has direction buttons and exact headings.'
+    : 'Tap the bank to place your flag. With a keyboard, focus the lake and press Left or Right. Press Start rowing to go straight to your flag. In chapters 4–6 you can steer as you row.';
   renderJournalMenu();
-  $('circle-controls').hidden=!isFree;
-  $('steering-controls').hidden=!isFree; updateRowControls(); updateTools();
-  $<HTMLSelectElement>('chapter-select').value=String(level); render();
+  updateRowControls();
+  updateTools();
+  $<HTMLSelectElement>('chapter-select').value=String(level);
+  render();
 }
 function reset() {
-  animation?.stop(); replayTimer?.stop(); stopVictory(); preciseMode=null; plannedPoints=[];routeIndex=0;routeActive=false; updateSteeringStatus(); if(level===5)challengeSpeed=nextChallengeSpeed(progress.bestChallenge); replayFrame=null; frames=[]; freeElapsed=0; previousFrame=null; running=false; updateReplay(); finished=false; paused=false; updateRouteStatus(); result=null; angle=null; waypoint=null; keys.clear();
-  clearJoystick(); updateRowControls(); boatHeading=-Math.PI/2; monsterFacingRight=1;
-  monsterStart=Math.random()*2*Math.PI; free={x:0,y:0,monster:monsterStart,outcome:null}; boatTrail=[[0,0]]; shoreTrail=[monsterStart];
-  $('launch').hidden=false; $('launch').setAttribute('aria-label','Start rowing'); $('launch').title='Start rowing'; $<HTMLButtonElement>('launch').disabled=false; $('launch').textContent='▶  Start rowing';
-  $('pause').hidden=true; $('pause').textContent='Pause'; $('after').hidden=true; $('victory-replay').hidden=true;
-  $('status').textContent=isFreeLevel()?'Start rowing, then hold an arrow to move.':'Tap the bank to aim, or focus the lake and press ← or →.'; update();
+  animation?.stop();
+  replayTimer?.stop();
+  stopVictory();
+  running=false;
+  finished=false;
+  paused=false;
+  preciseMode=null;
+  plannedPoints=[];
+  routeIndex=0;
+  routeActive=false;
+  waypoint=null;
+  replayFrame=null;
+  frames=[];
+  freeElapsed=0;
+  previousFrame=null;
+  result=null;
+  angle=null;
+  keys.clear();
+  clearJoystick();
+  if(level===5) challengeSpeed=nextChallengeSpeed(progress.bestChallenge);
+  boatHeading=-Math.PI/2;
+  monsterFacingRight=1;
+  monsterStart=Math.random()*2*Math.PI;
+  free={x:0,y:0,monster:monsterStart,outcome:null};
+  boatTrail=[[0,0]];
+  shoreTrail=[monsterStart];
+  $('launch').hidden=false;
+  $('launch').setAttribute('aria-label','Start rowing');
+  $<HTMLButtonElement>('launch').disabled=false;
+  $('launch').textContent='Start rowing';
+  $('pause').hidden=true;
+  $('pause').textContent='Pause';
+  $('reset').hidden=true;
+  $('investigate').hidden=true;
+  clearNotice();
+  showMode();
+  updateSteeringStatus();
+  updateReplay();
+  updateRouteStatus();
+  update();
 }
-function showIntro(){if(running && !isFreeLevel())return;if(running && isFreeLevel() && !paused)$('pause').click(); $('chapter-intro').hidden=false; $('game-panel').hidden=true; $('intro-continue').focus();}
-function changeLevel(n:number) { if(n!==level){$('route-tool').setAttribute('aria-pressed','false');lastFrames=[];previousFrames=[];previousBoatD=null;previousMonsterD=null;} level=n; challengeSpeed=nextChallengeSpeed(progress.bestChallenge); progress.level=n; saveProgress(); reset(); updateChapters(); updateTools(); update(); showIntro(); }
-function setDestination(a:number) { if(running||finished)return; replayTimer?.stop();replayFrame=null; angle=(a+Math.PI*2)%(Math.PI*2); $<HTMLButtonElement>('launch').disabled=false; $('status').textContent='A landing spot is marked. Ready to row?'; render(); }
-function pointerTarget(event:PointerEvent) {
+function showIntro(){
+  if(running && !isFreeLevel())return;
+  pauseForReading();
+  $('chapter-intro').hidden=false;
+  gamePanel.hidden=true;
+  $('intro-continue').focus();
+}
+function changeLevel(n:number) {
+  if(n!==level){
+    $('route-tool').setAttribute('aria-pressed','false');
+    lastFrames=[];
+    previousFrames=[];
+    previousBoatD=null;
+    previousMonsterD=null;
+  }
+  level=n;
+  progress.level=n;
+  saveProgress();
+  $<HTMLDetailsElement>('chapter-reading').open=false;
+  reset();
+  updateChapters();
+  showIntro();
+}
+function setDestination(a:number) {
+  if(running || finished) return;
+  replayTimer?.stop();
+  replayFrame=null;
+  angle=(a+Math.PI*2)%(Math.PI*2);
+  $('reset').hidden=false;
+  clearNotice();
+  announce('Landing marked. Ready to row.');
+  render();
+}
+function pointerTarget(event:MouseEvent) {
   const [x,y]=d3.pointer(event,svg.node()), dx=(x-300)/210, dy=(y-300)/210, r=Math.hypot(dx,dy);
   if(isFreeLevel()) {if(!running && !finished && toolOn('route-tool')) addRoutePoint(r>1?[dx/r,dy/r]:[dx,dy]);}
   else if(r>.15) setDestination(Math.atan2(dy,dx));
 }
-hit.on('pointerdown',(event:PointerEvent)=>pointerTarget(event));
+hit.on('click',pointerTarget);
 
 const keyMap:Record<string,string>={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
 window.addEventListener('keydown',(event:KeyboardEvent)=>{
-  const k=keyMap[event.key]; if(!k || event.altKey || event.ctrlKey || event.metaKey || dialog.open || lessonDialog.open || settings.open)return;
+  const k=keyMap[event.key]; if(!k || event.altKey || event.ctrlKey || event.metaKey || document.querySelector('dialog[open]'))return;
   const target=event.target as HTMLElement | null;
   if(target?.closest('input,select,textarea,[contenteditable="true"]'))return;
-  if(isFreeLevel() && running&&!paused && !$('game-panel').hidden){event.preventDefault();cancelRoute();preciseMode=null;updateSteeringStatus();keys.add(k);}
+  if(isFreeLevel() && running&&!paused && !$('game-panel').hidden){event.preventDefault();steerManually();keys.add(k);}
   else if(target===svg.node() && !isFreeLevel() && !running&&!finished && (k==='left'||k==='right')) {event.preventDefault();setDestination((angle ?? monsterStart)+(k==='left'?-1:1)*Math.PI/36);}
 });
 window.addEventListener('keyup',e=>{if(keyMap[e.key])keys.delete(keyMap[e.key]);});
 window.addEventListener('blur',()=>{keys.clear();clearJoystick();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();clearJoystick();}});
-joystick.addEventListener('pointerdown',e=>{if(!running||paused||joystickPointer!==null)return; e.preventDefault(); joystickPointer=e.pointerId; joystick.setPointerCapture(e.pointerId); cancelRoute(); preciseMode=null;updateSteeringStatus(); keys.clear(); moveJoystick(e);});
-function moveJoystick(e:PointerEvent){if(e.pointerId!==joystickPointer)return;const box=joystick.getBoundingClientRect(), dx=e.clientX-(box.left+box.width/2),dy=e.clientY-(box.top+box.height/2), distance=Math.hypot(dx,dy), radius=box.width*.35, amount=Math.min(distance,radius);joystickVector=distance>box.width*.1?[dx/distance,dy/distance]:[0,0];joystick.querySelector<HTMLElement>('.joystick-knob')!.style.transform=`translate(${distance?dx/distance*amount:0}px,${distance?dy/distance*amount:0}px)`;}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();clearJoystick();pauseForReading();}});
+matchMedia('(orientation: landscape)').addEventListener('change',()=>{keys.clear();clearJoystick();});
+function steerManually() {
+  cancelRoute();
+  preciseMode=null;
+  updateSteeringStatus();
+  if($('race-notice').dataset.tone==='steering') clearNotice();
+}
+joystick.addEventListener('pointerdown',e=>{
+  if(!running || paused || joystickPointer!==null || e.button!==0) return;
+  e.preventDefault();
+  joystickPointer=e.pointerId;
+  joystick.setPointerCapture(e.pointerId);
+  steerManually();
+  keys.clear();
+  moveJoystick(e);
+});
+function moveJoystick(e:PointerEvent) {
+  if(e.pointerId!==joystickPointer) return;
+  const box=joystick.getBoundingClientRect();
+  const dx=e.clientX-(box.left+box.width/2), dy=e.clientY-(box.top+box.height/2);
+  const distance=Math.hypot(dx,dy);
+  const amount=Math.min(distance,box.width*.32);
+  joystickVector=distance>box.width*.10 ? [dx/distance,dy/distance] : [0,0];
+  const knob=joystick.querySelector<HTMLElement>('.joystick-knob')!;
+  knob.style.transform=distance ? `translate(${dx/distance*amount}px,${dy/distance*amount}px)` : '';
+}
 joystick.addEventListener('pointermove',moveJoystick);
 ['pointerup','pointercancel','lostpointercapture'].forEach(type=>joystick.addEventListener(type,e=>{if((e as PointerEvent).pointerId===joystickPointer)clearJoystick();}));
 document.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(button=>{
   const release=()=>keys.delete(button.dataset.move!);
-  button.addEventListener('pointerdown',e=>{e.preventDefault();if(!running||paused)return;cancelRoute();preciseMode=null;updateSteeringStatus();keys.add(button.dataset.move!);button.setPointerCapture(e.pointerId);});
+  button.addEventListener('pointerdown',e=>{e.preventDefault();if(!running||paused)return;steerManually();keys.add(button.dataset.move!);button.setPointerCapture(e.pointerId);});
   button.addEventListener('pointerup',release); button.addEventListener('pointercancel',release); button.addEventListener('lostpointercapture',release);
-  button.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&running&&!paused){e.preventDefault();cancelRoute();preciseMode=null;updateSteeringStatus();keys.add(button.dataset.move!);}});
+  button.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&running&&!paused){e.preventDefault();steerManually();keys.add(button.dataset.move!);}});
   button.addEventListener('keyup',release); button.addEventListener('blur',release);
 });
 $<HTMLSelectElement>('chapter-select').addEventListener('change',e=>changeLevel(Number((e.target as HTMLSelectElement).value)));
-$('reset').addEventListener('click',reset);
+$('reset').addEventListener('click',()=>{reset();$('launch').focus({preventScroll:true});});
+$('notice-dismiss').addEventListener('click',()=>{
+  const canReview=finished && !$('after').hidden && $('investigate').dataset.page!=='pi';
+  if(canReview){
+    $('race-notice').hidden=true;
+    $('result-open').hidden=false;
+    announce('');
+    $('result-open').focus({preventScroll:true});
+    return;
+  }
+  clearNotice();
+  if(!$('shore-clue').hidden) $('shore-clue').focus({preventScroll:true});
+  else if(!running) $('launch').focus({preventScroll:true});
+  else $(isFreeLevel()?'pause':'lake').focus({preventScroll:true});
+});
+$('result-open').addEventListener('click',()=>{
+  $('result-open').hidden=true;
+  $('race-notice').hidden=false;
+  announce(status.innerText);
+  $('notice-dismiss').focus({preventScroll:true});
+});
 function activateTool(id:string){$(id).setAttribute('aria-pressed','true');render(finished?1:0);}
 function unlockTool(id:string){if(!progress.unlocked.includes(id))progress.unlocked.push(id);saveProgress();updateTools();activateTool(id);lessonDialog.close();}
 function offerTool(id:string){
   const lesson=lessons[id]; if(!lesson)return;
-  if(running && isFreeLevel() && !paused)$('pause').click();
+  pauseForReading();
   const content=$('lesson-content'); $('lesson-title').textContent=$(id).title;
   content.innerHTML=`<p>${lesson.intro}</p><div class="actions"><button class="primary" id="lesson-start">Start the short lesson →</button><button class="secondary" id="lesson-later">Maybe later</button></div>`;
   $('lesson-later').onclick=()=>lessonDialog.close();
@@ -332,21 +514,47 @@ function offerTool(id:string){
 $('lesson-close').addEventListener('click',()=>lessonDialog.close());
 toolIds.forEach(id=>$(id).addEventListener('click',()=>{if(!progress.unlocked.includes(id)){offerTool(id);return;}const el=$(id);el.setAttribute('aria-pressed',String(!toolOn(id)));if(id==='route-tool'&&!toolOn(id)){cancelRoute();plannedPoints=[];routeIndex=0;updateRouteStatus();}if(id==='replay-tool'&&!toolOn(id)){replayTimer?.stop();replayFrame=null;} render(finished?1:0);}));
 $('story-toggle').addEventListener('click',showIntro);
-$('intro-continue').addEventListener('click',()=>{$('chapter-intro').hidden=true;$('game-panel').hidden=false;($(running && isFreeLevel()?'pause':'launch')).focus();});
+$('intro-continue').addEventListener('click',()=>{
+  $('chapter-intro').hidden=true;
+  gamePanel.hidden=false;
+  window.scrollTo(0,0);
+  $(running && isFreeLevel()?'pause':'launch').focus({preventScroll:true});
+});
 levels.forEach((entry,i)=>{
   $<HTMLSelectElement>('chapter-select').add(new Option(`0${i+1} · ${entry.title} · ${i===5?'4× and rising':entry.speed+'×'}`,String(i)));
-  const button=document.createElement('button');button.className='chapter-choice';button.dataset.chapter=String(i);button.innerHTML=`<span class="chapter-number">0${i+1}</span><span>${entry.title}<small>${i===5?'4× and rising':entry.speed+'× monster'}</small></span><span class="chapter-check"></span>`;button.addEventListener('click',()=>changeLevel(i));$('chapter-list').append(button);});
-const settings=$<HTMLDialogElement>('settings');
+  const button=document.createElement('button');button.className='chapter-choice';button.dataset.chapter=String(i);button.innerHTML=`<span class="chapter-number">0${i+1}</span><span>${entry.title}<small>${i===5?'4× and rising':entry.speed+'× monster'}</small></span><span class="chapter-check"></span>`;button.addEventListener('click',()=>{mobileMenu.close();changeLevel(i);});$('chapter-list').append(button);});
 document.querySelectorAll<HTMLInputElement>('input[name="hand"]').forEach(input=>{input.checked=input.value===progress.hand;input.addEventListener('change',()=>{progress.hand=input.value==='right'?'right':'left';clearJoystick();updateRowControls();saveProgress();});});
-$('settings-open').addEventListener('click',()=>{if(running && isFreeLevel() && !paused)$('pause').click(); settings.showModal();});
+$('settings-open').addEventListener('click',()=>{pauseForReading(); settings.showModal();});
 $('settings-close').addEventListener('click',()=>settings.close());
 $('unlock-all').addEventListener('click',()=>{progress.unlocked=[...toolIds];saveProgress();updateTools();$('unlock-status').textContent='All tools are unlocked.';});
-if(matchMedia('(max-width: 800px)').matches){$<HTMLDetailsElement>('chapter-menu').open=false;$<HTMLDetailsElement>('tool-menu').open=false;}
+const sidebar=$('adventure-sidebar');
+function arrangeMenu() {
+  mobileMenu.close();
+  if(compactLayout.matches) $('mobile-menu-content').append(sidebar);
+  else document.querySelector('main')!.prepend(sidebar);
+}
+arrangeMenu();
+compactLayout.addEventListener('change',arrangeMenu);
+for(const [section,title] of [['chapters','Chapters'],['tools','Explorer’s tools']]) {
+  $(section+'-open').addEventListener('click',()=>{
+    pauseForReading();
+    mobileMenu.dataset.section=section;
+    $('mobile-menu-title').textContent=title;
+    $<HTMLDetailsElement>(section==='chapters'?'chapter-menu':'tool-menu').open=true;
+    mobileMenu.showModal();
+  });
+}
+$('mobile-menu-close').addEventListener('click',()=>mobileMenu.close());
+for(const id of ['guide-open','intro-guide']) $(id).addEventListener('click',()=>{
+  pauseForReading();
+  playGuide.showModal();
+});
+for(const id of ['play-guide-close','play-guide-done']) $(id).addEventListener('click',()=>playGuide.close());
 function updateRouteStatus(message?:string){
   const status=$('route-status'); if(!status)return;
   const count=plannedPoints.length;
   if(running) {
-    if(message || routeActive) $('status').textContent=message ?? `Following point ${Math.min(routeIndex+1,count)} of ${count}.`;
+    if(message || routeActive) showMode(message ?? `Following point ${Math.min(routeIndex+1,count)} of ${count}.`);
   } else {
     status.textContent=message ?? (count ? `${count} ${count===1?'point':'points'} planned.` : 'Tap the water to add your first point.');
   }
@@ -362,56 +570,125 @@ function updateSteeringStatus() {
   $('orbit-left').setAttribute('aria-pressed',String(mode?.kind==='orbit' && mode.sign===-1));
   $('orbit-right').setAttribute('aria-pressed',String(mode?.kind==='orbit' && mode.sign===1));
   if(!running || paused) return;
-  const message=mode?.kind==='heading' ? `Holding a heading of ${Number(mode.angle.toFixed(1))}°.`
-    : mode?.kind==='orbit' ? `Circling ${mode.sign===1?'clockwise':'counterclockwise'}.` : 'Steering with the oars.';
-  if($('status').textContent!==message) $('status').textContent=message;
+  const message=mode?.kind==='heading' ? `Heading ${Number(mode.angle.toFixed(1))}°`
+    : mode?.kind==='orbit' ? `Circling ${mode.sign===1?'clockwise':'counterclockwise'}` : '';
+  showMode(message);
 }
-$('heading-go').addEventListener('click',()=>{if(!running||paused){$('status').textContent='Start or resume rowing first.';return;}const field=$<HTMLInputElement>('heading'), value=Number(field.value);if(!field.value.trim() || !Number.isFinite(value)){ $('status').textContent='Enter a heading in degrees.';return;}preciseMode={kind:'heading',angle:((value%360)+360)%360};cancelRoute();keys.clear();clearJoystick();updateSteeringStatus();});
-for(const [id,sign] of [['orbit-left',-1],['orbit-right',1]] as const)$(id).addEventListener('click',()=>{if(!running||paused){$('status').textContent='Start or resume rowing first.';return;}const radius=Math.hypot(free.x,free.y);if(radius<.02){$('status').textContent='Row away from the center before circling.';return;}preciseMode={kind:'orbit',sign,radius};cancelRoute();keys.clear();clearJoystick();updateSteeringStatus();});
-$('steering-stop').addEventListener('click',()=>{if(!running || paused)return;preciseMode=null;cancelRoute();keys.clear();clearJoystick();updateSteeringStatus();$('status').textContent='Oars still. Moss is still running.';});
+function setSteering(mode:NonNullable<typeof preciseMode>) {
+  preciseMode=mode;
+  cancelRoute();
+  keys.clear();
+  clearJoystick();
+  clearNotice();
+  updateSteeringStatus();
+  announce($('mode-readout').textContent!);
+}
+$('heading-go').addEventListener('click',()=>{
+  if(!running || paused) return;
+  const field=$<HTMLInputElement>('heading'), value=Number(field.value);
+  if(!field.value.trim() || !Number.isFinite(value)){
+    showNotice('Enter a heading in degrees.');
+    return;
+  }
+  setSteering({kind:'heading',angle:((value%360)+360)%360});
+});
+for(const [id,sign] of [['orbit-left',-1],['orbit-right',1]] as const) $(id).addEventListener('click',()=>{
+  if(!running || paused) return;
+  const radius=Math.hypot(free.x,free.y);
+  if(radius<.02){
+    showNotice('Row a little way from the middle first.','steering');
+    return;
+  }
+  setSteering({kind:'orbit',sign,radius});
+});
+$('steering-stop').addEventListener('click',()=>{
+  if(!running || paused) return;
+  steerManually();
+  keys.clear();
+  clearJoystick();
+  showMode('Oars still. Moss is still running.');
+  announce('Oars still. Moss is still running.');
+});
 function finish(won:boolean) {
-  progress.tags[level]=won?0:Math.min(2,progress.tags[level]+1);
-  const struggling=progress.tags[level]===2;
-  if(struggling && (level===3 || level===4 || level===5)) progress.foundLoop=true;
+  const previousTags=progress.tags[level];
+  progress.tags[level]=won?0:Math.min(2,previousTags+1);
+  const newClue=!won && previousTags===1;
+  if(newClue && isFreeLevel()) progress.foundLoop=true;
+  if(won && level===5) progress.bestChallenge=Math.max(progress.bestChallenge ?? 0,challengeSpeed);
   saveProgress();
+  if(won) completeChapter(level);
+
   preciseMode=null;
-  animation?.stop(); running=false; finished=true; paused=false; keys.clear(); clearJoystick(); updateRowControls(); $('pause').hidden=true; updateSteeringStatus();
-  if(won){completeChapter(level);if(level===5){progress.bestChallenge=Math.max(progress.bestChallenge ?? 0,challengeSpeed);saveProgress();}}
-  if(!isFreeLevel() && result && angle!==null){const dest=angle, start=monsterStart, out=result;frames=d3.range(101).map(i=>{const t=i/100,p=point(dest,t);return {x:p[0],y:p[1],m:start+out.turn*Math.min(1,t/(out.monsterTime||1)),time:t};});}
-  previousFrames=lastFrames; const previousSample=sampledFrames(previousFrames); previousBoatD=line(previousSample.map(f=>map([f.x,f.y])));previousMonsterD=shoreTrace(previousFrames.map(f=>f.m)); lastFrames=frames.slice(); updateReplay();
-  $('launch').hidden=false; $('launch').setAttribute('aria-label','Try again'); $('launch').title='Try again'; $('launch').textContent='↻  Try again'; $<HTMLButtonElement>('launch').disabled=false;
-  let message = 'The shore monster reached your landing spot. Moss taps the bow with one paw. “Tag! Another round?”';
-  if(won) message = level===5
-    ? `You escaped at ${storySpeed(challengeSpeed)}! Moss scratches your speed onto the record board. Your next race is at ${storySpeed(nextChallengeSpeed(progress.bestChallenge))}.`
-    : escapeLines[level];
-  else if(level===2) message += hasShoreNotes()
-    ? ' You can try another landing or unfold the map to see what happened.'
-    : ' Pick another landing. How much of the bank can you make him run along?';
-  $('status').textContent=message;
-  $('after').hidden=false; $('victory-replay').hidden=!won; updateRouteStatus();
-  $('next').hidden=!(won && level<5);
-  let notePage='';
+  animation?.stop();
+  running=false;
+  finished=true;
+  paused=false;
+  keys.clear();
+  clearJoystick();
+  updateRowControls();
+  updateSteeringStatus();
+  showMode();
+  $('pause').hidden=true;
+  $('reset').hidden=true;
+
+  if(!isFreeLevel() && result && angle!==null){
+    const dest=angle, start=monsterStart, out=result;
+    frames=d3.range(101).map(i=>{
+      const t=i/100,p=point(dest,t);
+      return {x:p[0],y:p[1],m:start+out.turn*Math.min(1,t/(out.monsterTime||1)),time:t};
+    });
+  }
+  previousFrames=lastFrames;
+  previousBoatD=line(sampledFrames(previousFrames).map(f=>map([f.x,f.y])));
+  previousMonsterD=shoreTrace(previousFrames.map(f=>f.m));
+  lastFrames=frames.slice();
+  updateReplay();
+  $('launch').hidden=false;
+  $('launch').setAttribute('aria-label','Try again');
+  $('launch').textContent='Try again';
+  $<HTMLButtonElement>('launch').disabled=false;
+
   const suggestions=['ruler','opposite','pi','loops','loops','inner'];
-  if(struggling) notePage=suggestions[level];
+  let notePage='';
+  if(newClue && (level!==2 || !progress.completed.includes(2))) notePage=suggestions[level];
   else if(won && level<2) notePage='paths';
   else if(won && level===4) notePage='strategy';
   else if(won && level===5) notePage='limit';
-  const noteLabels:Record<string,string>={paths:'Compare the paths',pi:'Unfold the shore map',loops:'Compare two small loops',strategy:'Why do the two exits work?',limit:'Why is there always another race?'};
-  const tool=lessons[notePage];
+
+  const noteLabels:Record<string,string>={paths:'Compare the paths',pi:'Open shore map',loops:'Compare two small loops',strategy:'Why do the two exits work?',limit:'Why is there always another race?'};
+  const toolName:Record<string,string>={ruler:'Ruler',opposite:'Compass',inner:'Circles'};
   const notes=$('investigate');
   notes.hidden=!notePage;
   notes.dataset.page=notePage;
-  const toolName:Record<string,string>={ruler:'Ruler',opposite:'Compass',inner:'Circles'};
-  notes.textContent=tool ? (progress.unlocked.includes(notePage)?'Use ':'Discover ')+toolName[notePage] : noteLabels[notePage] ?? '';
-  if(struggling) {
-    const questions=['Whose trip changes when you move your flag?','What happens where the two ways round meet?','How much bank can one landing make Moss cover?','Who passes the same tree first on a smaller loop?','Where are his boots when you leave the loop?','How does a faster Moss change the size of your loop?'];
-    $('status').textContent='Tagged at the bank. Moss taps your map. “'+questions[level]+'”';
+  notes.textContent=lessons[notePage]
+    ? (progress.unlocked.includes(notePage)?'Use ':'Discover ')+toolName[notePage]
+    : noteLabels[notePage] ?? '';
+  notes.className=notePage && !won?'primary':'secondary';
+  $('next').hidden=!(won && level<5);
+  $('victory-replay').hidden=!won;
+  $('after').hidden=!notePage && !won;
+
+  if(won) {
+    const message=level===5
+      ? `You escaped at ${storySpeed(challengeSpeed)}! Next race: ${storySpeed(nextChallengeSpeed(progress.bestChallenge))}.`
+      : escapeLines[level];
+    showNotice(message,'win');
+  } else if(notePage==='pi') {
+    showNotice('Follow Moss’s trail.','clue','The shore map is ready');
+  } else if(notePage) {
+    const questions=['Whose trip changes when you move your flag?','What happens where the two ways round meet?','','Who passes the same tree first on a smaller loop?','Where are his boots when you leave the loop?','How does a faster Moss change the size of your loop?'];
+    showNotice(questions[level],'clue','Tagged again. Try a clue?');
+  } else {
+    const message=level===2 && previousTags===0
+      ? 'Try a different landing. How far around the bank can you send Moss?'
+      : 'Moss reached your landing spot first.';
+    showNotice(message,'result','Tagged at the bank');
   }
+
   renderJournalMenu();
-  notes.className=level>=3?'primary':'secondary';
-  $('next').className=notePage && level>=3?'secondary':'primary';
   updateRecord();
-  render(1); if(won){$('lake').scrollIntoView({block:'center',behavior:'instant'});playVictory();}
+  render(1);
+  if(won) playVictory();
 }
 function updateReplay(){
   const available=lastFrames.length>1;
@@ -449,34 +726,96 @@ function tickFree() {
   if(free.outcome)finish(free.outcome==='escaped');
 }
 function startFree() {
-  replayTimer?.stop();replayFrame=null; running=true; routeIndex=0;routeActive=toolOn('route-tool')&&plannedPoints.length>0;updateRouteStatus(); updateRowControls(); updateReplay(); frames=[{x:0,y:0,m:free.monster,time:0}]; freeElapsed=0; lastFrame=0; accumulator=0; $('launch').hidden=true; $('pause').hidden=false; $('pause').focus({preventScroll:true}); if(!routeActive) $('status').textContent=touchDevice?'Drag the stick or hold an arrow to row.':'Hold an arrow to row.'; $<HTMLButtonElement>('launch').disabled=true;
+  replayTimer?.stop();
+  replayFrame=null;
+  running=true;
+  routeIndex=0;
+  routeActive=toolOn('route-tool') && plannedPoints.length>0;
+  clearNotice();
+  updateRouteStatus();
+  updateRowControls();
+  updateReplay();
+  frames=[{x:0,y:0,m:free.monster,time:0}];
+  freeElapsed=0;
+  lastFrame=0;
+  accumulator=0;
+  $('launch').hidden=true;
+  $('pause').hidden=false;
+  $('reset').hidden=false;
+  $('pause').focus({preventScroll:true});
+  if(!routeActive && !steeringTipSeen) {
+    steeringTipSeen=true;
+    showNotice(touchDevice?'Drag the stick to row. Let go to stop.':'Hold the arrow keys or direction buttons to row.','steering');
+  }
   render();
-  animation=d3.timer(elapsed=>{ if(paused){lastFrame=elapsed;return;} if(!lastFrame)lastFrame=elapsed; accumulator+=Math.min((elapsed-lastFrame)/2700,.05);lastFrame=elapsed;
-    while(accumulator>=1/120 && running){tickFree();accumulator-=1/120;} if(running)render(); });
+  animation=d3.timer(elapsed=>{
+    if(paused){lastFrame=elapsed;return;}
+    if(!lastFrame)lastFrame=elapsed;
+    accumulator+=Math.min((elapsed-lastFrame)/2700,.05);
+    lastFrame=elapsed;
+    while(accumulator>=1/120 && running){tickFree();accumulator-=1/120;}
+    if(running)render();
+  });
 }
-$('pause').addEventListener('click',()=>{if(!running||!isFreeLevel())return; paused=!paused; keys.clear(); clearJoystick();if(paused){preciseMode=null;waypoint=null;updateSteeringStatus();} updateRowControls(); $('pause').textContent=paused?'Resume':'Pause'; $('status').textContent=paused?'Paused.':routeActive?`Following point ${routeIndex+1} of ${plannedPoints.length}.`:'Hold an arrow to row.';});
+$('pause').addEventListener('click',()=>{
+  if(!running || !isFreeLevel()) return;
+  paused=!paused;
+  keys.clear();
+  clearJoystick();
+  if(paused){
+    preciseMode=null;
+    waypoint=null;
+    updateSteeringStatus();
+  }
+  updateRowControls();
+  $('pause').textContent=paused?'Resume':'Pause';
+  showMode(paused?'Paused':'');
+  if(!paused) updateRouteStatus();
+  announce(paused?'Race paused.':'Race resumed.');
+});
 $('launch').addEventListener('click',()=>{
-  if(finished){reset();return;} if(running)return; if(isFreeLevel()){startFree();return;} if(angle===null){$('status').textContent='Choose a landing spot on the shore first, then press Start rowing.';return;}
-  replayTimer?.stop();replayFrame=null;result=race(monsterStart,angle,currentSpeed()); running=true; updateReplay(); $('after').hidden=true; $<HTMLButtonElement>('launch').disabled=true;
-  $('status').textContent='Off you go! Watch where each traveler goes.'; const duration=reduced.matches?0:2700;
+  if(finished){reset();return;}
+  if(running)return;
+  if(isFreeLevel()){startFree();return;}
+  if(angle===null){
+    showNotice(touchDevice?'Choose a landing spot on the bank first.':'Choose a landing spot on the bank. Click the lake or focus it and press Left or Right.');
+    return;
+  }
+  replayTimer?.stop();
+  replayFrame=null;
+  result=race(monsterStart,angle,currentSpeed());
+  running=true;
+  clearNotice();
+  updateReplay();
+  $('reset').hidden=true;
+  $<HTMLButtonElement>('launch').disabled=true;
+  announce('Rowing to your landing.');
+  const duration=reduced.matches?0:2700;
   if(!duration){finish(result.escaped);return;}
   animation=d3.timer(elapsed=>{render(Math.min(1,elapsed/duration));if(elapsed>=duration)finish(result!.escaped);});
 });
-$('victory-replay').addEventListener('click',()=>{replayTimer?.stop();replayFrame=null;render(1);$('lake').scrollIntoView({block:'center',behavior:'instant'});playVictory();});
+$('victory-replay').addEventListener('click',()=>{
+  replayTimer?.stop();
+  replayFrame=null;
+  render(1);
+  if(!compactLayout.matches) $('lake').scrollIntoView({block:'nearest'});
+  playVictory();
+});
 $('next').addEventListener('click',()=>changeLevel(Math.min(level+1,5)));
 function readJournal(page?:string) {
   if(running && !isFreeLevel()) return;
-  if(running && !paused) $('pause').click();
+  pauseForReading();
   if(page) openExperiment(page); else journalContents();
   dialog.showModal();
 }
 $('journal-open-field').addEventListener('click',()=>readJournal());
+$('shore-clue').addEventListener('click',()=>readJournal('pi'));
 $('investigate').addEventListener('click',()=>{
   const page=$('investigate').dataset.page!;
   if(!lessons[page]) { readJournal(page); return; }
   if(progress.unlocked.includes(page)) {
     activateTool(page);
-    $('status').textContent='Tool ready for your next trip.';
+    announce('Tool ready for your next trip.');
   } else offerTool(page);
 });
 $('sketch-open').addEventListener('click',()=>{openExperiment('sketch');dialog.showModal();});
@@ -508,7 +847,7 @@ function journalContents(){
   const entries=journalEntries();
   const exp=$('experiment');
   exp.innerHTML=entries.map(([page,title])=>`<div class="journal-card"><button data-page="${page}">${title} →</button></div>`).join('');
-  if(level===2 && !hasShoreNotes()) exp.insertAdjacentHTML('beforeend','<p>Try two landings in this round to add the page about Moss’s footprints.</p>');
+  if(level===2 && !hasShoreNotes()) exp.insertAdjacentHTML('beforeend','<p>After two tags, look here for a map of Moss’s footprints.</p>');
 
   exp.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.addEventListener('click',()=>openExperiment(b.dataset.page!)));
 }
@@ -667,7 +1006,7 @@ function showInvestigation(kind:'pi'|'sketch'|'strategy'|'limit') {
     const finalLabel=level===guide.target?'Back to the lake →':guide.action;
     exp.insertAdjacentHTML('beforeend',`<div class="actions field-navigation"><button class="secondary" id="${kind}-prev" ${index===0?'disabled':''}>← Back</button><button class="primary" id="${last && shore?'try-steering':kind+'-next'}">${last?finalLabel:'Next →'}</button></div>`);
     $(kind+'-prev').onclick=()=>turn(index-1);
-    if(last && shore) completeChapter(2);
+    if(last && shore) {completeChapter(2);updateShoreClue();}
     $(last && shore?'try-steering':kind+'-next').onclick=()=>{
       if(!last) { turn(index+1); return; }
       dialog.close();
@@ -681,5 +1020,7 @@ function showInvestigation(kind:'pi'|'sketch'|'strategy'|'limit') {
   }
   turn(0);
 }
-reset(); updateChapters(); updateTools(); update();
+$<HTMLDetailsElement>('steering-controls').open=!touchDevice && !compactLayout.matches;
+reset();
+updateChapters();
 document.documentElement.dataset.gameReady='true';

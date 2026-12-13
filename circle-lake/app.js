@@ -2151,38 +2151,44 @@ var levels = [
   {
     title: "Something in the reeds",
     speed: 2,
+    hook: "A gust drops the picnic bell\u2019s ribbon into the lake. You\u2019ve fished it out, and now Moss wants to race you back to shore.",
     copy: "A gust whips the blue ribbon off the picnic bell. You row to the middle of Circle Lake and fish it out with an oar. Two furry ears poke up through the reeds. \u201CShore tag?\u201D calls Moss. He\u2019s the little monster who rings the bell. Every picnic day he ties that ribbon where even the boats across the lake can see it.",
     invitation: "Moss can\u2019t swim, but he can run along the bank twice as fast as you can row. Point an oar at your landing spot. You have to row straight there. He gets to choose which way around the bank to run. If he\u2019s there when you land, he can tag you. Land first and you can hop out and outrun him on foot."
   },
   {
     title: "Mud on his boots",
     speed: 3,
+    hook: "Moss knocks the mud off his boots. Can you send him the long way around the lake?",
     copy: "Moss sits on a stump and knocks two great clods of mud off his boots. \u201CThose were heavy,\u201D he says. He takes a practice run. This time, for every boat length you row, he can run three. You loop the wet ribbon through the handle of the picnic basket and push off for another round.",
     invitation: "From the middle, a straight trip to any patch of shore takes you just as long. Pick two possible landings and trace Moss\u2019s way to each with your finger. Which one would you rather send him to?"
   },
   {
     title: "One more stride",
     speed: 3.25,
+    hook: "Moss is faster again. Try sending him around as much of the bank as you can.",
     copy: "Moss rolls up his cuffs. His boots go pat-pat-pat along the hard sand, just a little quicker than before. \u201CPick a spot,\u201D he calls. \u201CI\u2019ll meet you there!\u201D You hold an oar across the boat like a pointer and look around the whole lake.",
     invitation: "Moss can cover three and a quarter boat lengths while you row one. Choose a landing and watch how much shore he runs past. On your next try, send him a different way. Which race feels closest?"
   },
   {
     title: "A boat that can steer",
     speed: 3.25,
+    hook: "This boat can turn. Try a turn close to the middle and see how far Moss has to run.",
     copy: "\u201CYour turn to make a rule,\u201D says Moss. You dip just the left oar. The bow swings round and a little curl of water peels away. \u201CThis time I get to change my mind!\u201D Moss laughs. He\u2019ll follow you along the bank and try to be beside you when you land.",
     invitation: "Moss runs exactly as fast as in the last round. Try turning while you\u2019re close to the middle. Then try turning near the reeds. Watch how far his boots have to go to keep up with each turn."
   },
   {
     title: "Four bootprints",
     speed: 4,
+    hook: "Moss can run four boat lengths while you row one. Try changing where you leave your loop.",
     copy: "Moss hangs his coat on a branch. He kneels in the sand and draws one little boat, then four long bootprints beside it. \u201CThat\u2019s how far I can go now.\u201D He hands you the stick. \u201CShow me where you think you\u2019ll land.\u201D",
     invitation: "Draw the trip you want to try. You can change your mind once you\u2019re on the water. Watch where his boots are when you make your last turn. On your next trip, change just that turn and see who gets more room at the bank."
   },
   {
     title: "The bell-ringer\u2019s record",
     speed: 4,
+    hook: "How fast can Moss run before he catches you? Each escape sets a faster race.",
     copy: "The blue ribbon is fluttering from the picnic bell again. Under it, Moss has hung a scrap of bark for the lake record. \u201CTell me how fast I can run and still have to watch you sail past my toes.\u201D He\u2019s left a space on the bark for your best escape.",
-    invitation: "The record board starts at 4\xD7. Beat that and Moss tries about 4.07\xD7, halfway to the mark at about 4.14\xD7. Each win closes half the gap that is left. However small the gap gets, half of it still remains. That keeps every race on the winning side of the mark. A tag gives you another go at the same speed. What would you change about your last turn?"
+    invitation: "The record board starts at 4\xD7. Beat that and Moss tries about 4.07\xD7, halfway to the mark at about 4.14\xD7. Each win closes half the gap that is left. However small the gap gets, half of it still remains. Each new speed stays below the mark. A tag gives you another go at the same speed. What would you change about your last turn?"
   }
 ];
 var escapeLines = [
@@ -2563,18 +2569,70 @@ var joystickVector = [0, 0];
 var joystickPointer = null;
 var touchDevice = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
 var joystick = $("joystick");
+var gamePanel = $("game-panel");
+var dialog = $("journal");
+var lessonDialog = $("tool-lesson");
+var settings = $("settings");
+var mobileMenu = $("mobile-menu");
+var playGuide = $("play-guide");
+var compactLayout = matchMedia("(max-width: 800px), (max-height: 540px) and (orientation: landscape), (max-width: 1050px) and (pointer: coarse)");
+var status = $("status");
+var steeringTipSeen = false;
+function announce(message) {
+  const region = $("announcements");
+  if (region.textContent !== message) region.textContent = message;
+}
+function updateShoreClue() {
+  const notice = $("race-notice");
+  const clueAlreadyOffered = !notice.hidden && $("investigate").dataset.page === "pi" && !$("investigate").hidden;
+  $("shore-clue").hidden = level !== 2 || !hasShoreNotes() || progress.completed.includes(2) || running || clueAlreadyOffered;
+}
+function showNotice(message, tone = "tip", heading = "") {
+  status.textContent = message;
+  if (heading) {
+    const title = document.createElement("strong");
+    title.textContent = heading;
+    status.prepend(title);
+  }
+  const notice = $("race-notice");
+  notice.dataset.tone = tone;
+  notice.hidden = false;
+  announce(heading ? heading + ". " + message : message);
+  updateShoreClue();
+}
+function clearNotice() {
+  $("race-notice").hidden = true;
+  $("result-open").hidden = true;
+  status.textContent = "";
+  $("after").hidden = true;
+  announce("");
+  updateShoreClue();
+}
+function showMode(message = "") {
+  const mode = $("mode-readout");
+  mode.hidden = !message;
+  if (mode.textContent !== message) mode.textContent = message;
+}
 function clearJoystick() {
+  const pointer2 = joystickPointer;
   joystickVector = [0, 0];
   joystickPointer = null;
+  if (pointer2 !== null && joystick.hasPointerCapture(pointer2)) joystick.releasePointerCapture(pointer2);
   joystick.querySelector(".joystick-knob").style.transform = "";
 }
 function updateRowControls() {
-  for (const button of document.querySelectorAll("#circle-controls button, .pad button, #heading-go")) button.disabled = !running || paused;
-  joystick.hidden = !(touchDevice && isFreeLevel() && running && !paused);
-  joystick.classList.toggle("right", progress.hand === "right");
+  const steering = isFreeLevel() && running;
+  for (const button of document.querySelectorAll("#circle-controls button, .pad button, #heading-go")) button.disabled = !steering || paused;
+  $("circle-controls").hidden = !steering;
+  $("steering-controls").hidden = !steering;
+  $("steer-zone").hidden = !(touchDevice && steering);
+  $("steer-zone").classList.toggle("is-paused", paused);
+  gamePanel.classList.toggle("touch-steering", touchDevice && steering);
+  gamePanel.classList.toggle("right-stick", touchDevice && progress.hand === "right");
 }
-var dialog = $("journal");
-var lessonDialog = $("tool-lesson");
+function pauseForReading() {
+  if (running && isFreeLevel() && !paused) $("pause").click();
+}
 var reduced = matchMedia("(prefers-reduced-motion: reduce)");
 var map = (p) => [300 + p[0] * 210, 300 + p[1] * 210];
 var xy = (a2, r = 1) => map(point2(a2, r));
@@ -2680,7 +2738,7 @@ function playVictory() {
 }
 var boatHeading = -Math.PI / 2;
 var monsterFacingRight = 1;
-var hit = g.append("rect").attr("class", "lake-hit").attr("x", 0).attr("y", 0).attr("width", 600).attr("height", 600).attr("fill", "transparent").style("cursor", "crosshair").attr("aria-hidden", "true");
+var hit = g.append("rect").attr("class", "lake-hit").attr("x", 0).attr("y", 0).attr("width", 600).attr("height", 600).attr("fill", "transparent").attr("aria-hidden", "true");
 var line2 = line();
 function pos(sel, p) {
   sel.attr("transform", `translate(${p[0]},${p[1]})`);
@@ -2737,6 +2795,7 @@ function render(t = 0) {
   target.attr("display", targetPoint ? null : "none");
   if (targetPoint) pos(target, targetPoint);
   const planning = isFree && toolOn("route-tool");
+  svg.classed("can-aim", !running && !finished && (!isFree || planning));
   plannedLayer.attr("display", planning && (!running || routeActive) && !finished && !replayFrame ? null : "none");
   const firstPoint = running ? routeIndex : 0;
   const ahead = plannedPoints.slice(firstPoint);
@@ -2818,20 +2877,22 @@ function updateRecord() {
 }
 function update() {
   const l = levels[level], isFree = isFreeLevel(), speed = currentSpeed(), shownSpeed = Number(speed.toFixed(2)) === speed ? String(speed) : "\u2248" + Number(speed.toFixed(2));
-  svg.classed("free-steering", isFree);
+  svg.attr("aria-label", isFree ? "Lake. Start rowing to steer. Plan route lets you add points before rowing." : "Lake. Tap a bank or use left and right arrows to choose a landing.");
   $("chapter-label").textContent = `CHAPTER 0${level + 1}`;
   $("speed-label").textContent = `MONSTER SPEED \xB7 ${shownSpeed}\xD7`;
   $("speed-comparison").innerHTML = `<strong>While you row from the middle to the bank\u2026</strong><div><span>\u{1F6A3} Boat</span><span class="speed-track"><i style="width:${100 / (1 + Math.PI)}%"></i></span><b>1 lake radius</b></div><div><span>\u{1F463} Moss</span><span class="speed-track monster-speed"><i style="width:${speed / (1 + Math.PI) * 100}%"></i></span><b>${shownSpeed} radii</b></div><small>One radius is the distance from the middle to the bank.</small>`;
-  $("speed-reminder").textContent = `Speed: boat 1 \xB7 monster ${shownSpeed}\xD7${level === 3 ? " (same as chapter 3)" : ""}`;
+  $("speed-reminder").textContent = `Moss ${shownSpeed}\xD7`;
   updateRecord();
   $("chapter-title").textContent = l.title;
+  $("chapter-hook").textContent = l.hook;
+  $("chapter-reading-label").textContent = level === 5 ? "Read the story and lake record" : "Read the chapter story";
   $("chapter-copy").textContent = l.copy;
   $("chapter-invitation").textContent = l.invitation;
-  $("current-chapter").textContent = `0${level + 1} \xB7 ${l.title}`;
-  $("instructions").innerHTML = isFree ? "<strong>Take the oars.</strong> Start rowing, then steer with the arrow keys, direction buttons or touch stick. Once away from the middle, press <strong>Circle</strong> to hold a loop. To start from the same spot each try, mark it with <strong>Plan route</strong> before you launch." : "<strong>Choose your landing.</strong> Tap the bank, then press Start rowing. You\u2019ll row straight there from the middle.";
+  $("current-chapter").textContent = `${level + 1}. ${l.title}`;
+  $("story-toggle").setAttribute("aria-label", `Chapter ${level + 1} story: ${l.title}`);
+  $("instructions").textContent = isFree ? touchDevice ? "Start rowing, then drag the stick to steer. Let go to stop." : "Start rowing, then hold the arrow keys or direction buttons to steer." : touchDevice ? "Tap a landing on the bank, then start rowing." : "Click the bank, or focus the lake and press Left or Right. Then start rowing.";
+  $("guide-controls").textContent = isFree ? "Start rowing and steer with the touch stick or arrow keys. Row a little way from the middle first to use either Circle button. More steering has direction buttons and exact headings." : "Tap the bank to place your flag. With a keyboard, focus the lake and press Left or Right. Press Start rowing to go straight to your flag. In chapters 4\u20136 you can steer as you row.";
   renderJournalMenu();
-  $("circle-controls").hidden = !isFree;
-  $("steering-controls").hidden = !isFree;
   updateRowControls();
   updateTools();
   $("chapter-select").value = String(level);
@@ -2841,27 +2902,23 @@ function reset() {
   animation?.stop();
   replayTimer?.stop();
   stopVictory();
+  running = false;
+  finished = false;
+  paused = false;
   preciseMode = null;
   plannedPoints = [];
   routeIndex = 0;
   routeActive = false;
-  updateSteeringStatus();
-  if (level === 5) challengeSpeed = nextChallengeSpeed(progress.bestChallenge);
+  waypoint = null;
   replayFrame = null;
   frames = [];
   freeElapsed = 0;
   previousFrame = null;
-  running = false;
-  updateReplay();
-  finished = false;
-  paused = false;
-  updateRouteStatus();
   result = null;
   angle = null;
-  waypoint = null;
   keys.clear();
   clearJoystick();
-  updateRowControls();
+  if (level === 5) challengeSpeed = nextChallengeSpeed(progress.bestChallenge);
   boatHeading = -Math.PI / 2;
   monsterFacingRight = 1;
   monsterStart = Math.random() * 2 * Math.PI;
@@ -2870,21 +2927,24 @@ function reset() {
   shoreTrail = [monsterStart];
   $("launch").hidden = false;
   $("launch").setAttribute("aria-label", "Start rowing");
-  $("launch").title = "Start rowing";
   $("launch").disabled = false;
-  $("launch").textContent = "\u25B6  Start rowing";
+  $("launch").textContent = "Start rowing";
   $("pause").hidden = true;
   $("pause").textContent = "Pause";
-  $("after").hidden = true;
-  $("victory-replay").hidden = true;
-  $("status").textContent = isFreeLevel() ? "Start rowing, then hold an arrow to move." : "Tap the bank to aim, or focus the lake and press \u2190 or \u2192.";
+  $("reset").hidden = true;
+  $("investigate").hidden = true;
+  clearNotice();
+  showMode();
+  updateSteeringStatus();
+  updateReplay();
+  updateRouteStatus();
   update();
 }
 function showIntro() {
   if (running && !isFreeLevel()) return;
-  if (running && isFreeLevel() && !paused) $("pause").click();
+  pauseForReading();
   $("chapter-intro").hidden = false;
-  $("game-panel").hidden = true;
+  gamePanel.hidden = true;
   $("intro-continue").focus();
 }
 function changeLevel(n) {
@@ -2896,13 +2956,11 @@ function changeLevel(n) {
     previousMonsterD = null;
   }
   level = n;
-  challengeSpeed = nextChallengeSpeed(progress.bestChallenge);
   progress.level = n;
   saveProgress();
+  $("chapter-reading").open = false;
   reset();
   updateChapters();
-  updateTools();
-  update();
   showIntro();
 }
 function setDestination(a2) {
@@ -2910,8 +2968,9 @@ function setDestination(a2) {
   replayTimer?.stop();
   replayFrame = null;
   angle = (a2 + Math.PI * 2) % (Math.PI * 2);
-  $("launch").disabled = false;
-  $("status").textContent = "A landing spot is marked. Ready to row?";
+  $("reset").hidden = false;
+  clearNotice();
+  announce("Landing marked. Ready to row.");
   render();
 }
 function pointerTarget(event) {
@@ -2920,18 +2979,16 @@ function pointerTarget(event) {
     if (!running && !finished && toolOn("route-tool")) addRoutePoint(r > 1 ? [dx / r, dy / r] : [dx, dy]);
   } else if (r > 0.15) setDestination(Math.atan2(dy, dx));
 }
-hit.on("pointerdown", (event) => pointerTarget(event));
+hit.on("click", pointerTarget);
 var keyMap = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 window.addEventListener("keydown", (event) => {
   const k2 = keyMap[event.key];
-  if (!k2 || event.altKey || event.ctrlKey || event.metaKey || dialog.open || lessonDialog.open || settings.open) return;
+  if (!k2 || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]")) return;
   const target2 = event.target;
   if (target2?.closest('input,select,textarea,[contenteditable="true"]')) return;
   if (isFreeLevel() && running && !paused && !$("game-panel").hidden) {
     event.preventDefault();
-    cancelRoute();
-    preciseMode = null;
-    updateSteeringStatus();
+    steerManually();
     keys.add(k2);
   } else if (target2 === svg.node() && !isFreeLevel() && !running && !finished && (k2 === "left" || k2 === "right")) {
     event.preventDefault();
@@ -2949,24 +3006,37 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     keys.clear();
     clearJoystick();
+    pauseForReading();
   }
 });
-joystick.addEventListener("pointerdown", (e) => {
-  if (!running || paused || joystickPointer !== null) return;
-  e.preventDefault();
-  joystickPointer = e.pointerId;
-  joystick.setPointerCapture(e.pointerId);
+matchMedia("(orientation: landscape)").addEventListener("change", () => {
+  keys.clear();
+  clearJoystick();
+});
+function steerManually() {
   cancelRoute();
   preciseMode = null;
   updateSteeringStatus();
+  if ($("race-notice").dataset.tone === "steering") clearNotice();
+}
+joystick.addEventListener("pointerdown", (e) => {
+  if (!running || paused || joystickPointer !== null || e.button !== 0) return;
+  e.preventDefault();
+  joystickPointer = e.pointerId;
+  joystick.setPointerCapture(e.pointerId);
+  steerManually();
   keys.clear();
   moveJoystick(e);
 });
 function moveJoystick(e) {
   if (e.pointerId !== joystickPointer) return;
-  const box = joystick.getBoundingClientRect(), dx = e.clientX - (box.left + box.width / 2), dy = e.clientY - (box.top + box.height / 2), distance = Math.hypot(dx, dy), radius2 = box.width * 0.35, amount = Math.min(distance, radius2);
+  const box = joystick.getBoundingClientRect();
+  const dx = e.clientX - (box.left + box.width / 2), dy = e.clientY - (box.top + box.height / 2);
+  const distance = Math.hypot(dx, dy);
+  const amount = Math.min(distance, box.width * 0.32);
   joystickVector = distance > box.width * 0.1 ? [dx / distance, dy / distance] : [0, 0];
-  joystick.querySelector(".joystick-knob").style.transform = `translate(${distance ? dx / distance * amount : 0}px,${distance ? dy / distance * amount : 0}px)`;
+  const knob = joystick.querySelector(".joystick-knob");
+  knob.style.transform = distance ? `translate(${dx / distance * amount}px,${dy / distance * amount}px)` : "";
 }
 joystick.addEventListener("pointermove", moveJoystick);
 ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => joystick.addEventListener(type, (e) => {
@@ -2977,9 +3047,7 @@ document.querySelectorAll("[data-move]").forEach((button) => {
   button.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     if (!running || paused) return;
-    cancelRoute();
-    preciseMode = null;
-    updateSteeringStatus();
+    steerManually();
     keys.add(button.dataset.move);
     button.setPointerCapture(e.pointerId);
   });
@@ -2989,9 +3057,7 @@ document.querySelectorAll("[data-move]").forEach((button) => {
   button.addEventListener("keydown", (e) => {
     if ((e.key === " " || e.key === "Enter") && running && !paused) {
       e.preventDefault();
-      cancelRoute();
-      preciseMode = null;
-      updateSteeringStatus();
+      steerManually();
       keys.add(button.dataset.move);
     }
   });
@@ -2999,7 +3065,30 @@ document.querySelectorAll("[data-move]").forEach((button) => {
   button.addEventListener("blur", release);
 });
 $("chapter-select").addEventListener("change", (e) => changeLevel(Number(e.target.value)));
-$("reset").addEventListener("click", reset);
+$("reset").addEventListener("click", () => {
+  reset();
+  $("launch").focus({ preventScroll: true });
+});
+$("notice-dismiss").addEventListener("click", () => {
+  const canReview = finished && !$("after").hidden && $("investigate").dataset.page !== "pi";
+  if (canReview) {
+    $("race-notice").hidden = true;
+    $("result-open").hidden = false;
+    announce("");
+    $("result-open").focus({ preventScroll: true });
+    return;
+  }
+  clearNotice();
+  if (!$("shore-clue").hidden) $("shore-clue").focus({ preventScroll: true });
+  else if (!running) $("launch").focus({ preventScroll: true });
+  else $(isFreeLevel() ? "pause" : "lake").focus({ preventScroll: true });
+});
+$("result-open").addEventListener("click", () => {
+  $("result-open").hidden = true;
+  $("race-notice").hidden = false;
+  announce(status.innerText);
+  $("notice-dismiss").focus({ preventScroll: true });
+});
 function activateTool(id) {
   $(id).setAttribute("aria-pressed", "true");
   render(finished ? 1 : 0);
@@ -3014,7 +3103,7 @@ function unlockTool(id) {
 function offerTool(id) {
   const lesson = lessons[id];
   if (!lesson) return;
-  if (running && isFreeLevel() && !paused) $("pause").click();
+  pauseForReading();
   const content = $("lesson-content");
   $("lesson-title").textContent = $(id).title;
   content.innerHTML = `<p>${lesson.intro}</p><div class="actions"><button class="primary" id="lesson-start">Start the short lesson \u2192</button><button class="secondary" id="lesson-later">Maybe later</button></div>`;
@@ -3063,8 +3152,9 @@ toolIds.forEach((id) => $(id).addEventListener("click", () => {
 $("story-toggle").addEventListener("click", showIntro);
 $("intro-continue").addEventListener("click", () => {
   $("chapter-intro").hidden = true;
-  $("game-panel").hidden = false;
-  $(running && isFreeLevel() ? "pause" : "launch").focus();
+  gamePanel.hidden = false;
+  window.scrollTo(0, 0);
+  $(running && isFreeLevel() ? "pause" : "launch").focus({ preventScroll: true });
 });
 levels.forEach((entry, i) => {
   $("chapter-select").add(new Option(`0${i + 1} \xB7 ${entry.title} \xB7 ${i === 5 ? "4\xD7 and rising" : entry.speed + "\xD7"}`, String(i)));
@@ -3072,10 +3162,12 @@ levels.forEach((entry, i) => {
   button.className = "chapter-choice";
   button.dataset.chapter = String(i);
   button.innerHTML = `<span class="chapter-number">0${i + 1}</span><span>${entry.title}<small>${i === 5 ? "4\xD7 and rising" : entry.speed + "\xD7 monster"}</small></span><span class="chapter-check"></span>`;
-  button.addEventListener("click", () => changeLevel(i));
+  button.addEventListener("click", () => {
+    mobileMenu.close();
+    changeLevel(i);
+  });
   $("chapter-list").append(button);
 });
-var settings = $("settings");
 document.querySelectorAll('input[name="hand"]').forEach((input) => {
   input.checked = input.value === progress.hand;
   input.addEventListener("change", () => {
@@ -3086,7 +3178,7 @@ document.querySelectorAll('input[name="hand"]').forEach((input) => {
   });
 });
 $("settings-open").addEventListener("click", () => {
-  if (running && isFreeLevel() && !paused) $("pause").click();
+  pauseForReading();
   settings.showModal();
 });
 $("settings-close").addEventListener("click", () => settings.close());
@@ -3096,18 +3188,37 @@ $("unlock-all").addEventListener("click", () => {
   updateTools();
   $("unlock-status").textContent = "All tools are unlocked.";
 });
-if (matchMedia("(max-width: 800px)").matches) {
-  $("chapter-menu").open = false;
-  $("tool-menu").open = false;
+var sidebar = $("adventure-sidebar");
+function arrangeMenu() {
+  mobileMenu.close();
+  if (compactLayout.matches) $("mobile-menu-content").append(sidebar);
+  else document.querySelector("main").prepend(sidebar);
 }
+arrangeMenu();
+compactLayout.addEventListener("change", arrangeMenu);
+for (const [section, title] of [["chapters", "Chapters"], ["tools", "Explorer\u2019s tools"]]) {
+  $(section + "-open").addEventListener("click", () => {
+    pauseForReading();
+    mobileMenu.dataset.section = section;
+    $("mobile-menu-title").textContent = title;
+    $(section === "chapters" ? "chapter-menu" : "tool-menu").open = true;
+    mobileMenu.showModal();
+  });
+}
+$("mobile-menu-close").addEventListener("click", () => mobileMenu.close());
+for (const id of ["guide-open", "intro-guide"]) $(id).addEventListener("click", () => {
+  pauseForReading();
+  playGuide.showModal();
+});
+for (const id of ["play-guide-close", "play-guide-done"]) $(id).addEventListener("click", () => playGuide.close());
 function updateRouteStatus(message) {
-  const status = $("route-status");
-  if (!status) return;
+  const status2 = $("route-status");
+  if (!status2) return;
   const count = plannedPoints.length;
   if (running) {
-    if (message || routeActive) $("status").textContent = message ?? `Following point ${Math.min(routeIndex + 1, count)} of ${count}.`;
+    if (message || routeActive) showMode(message ?? `Following point ${Math.min(routeIndex + 1, count)} of ${count}.`);
   } else {
-    status.textContent = message ?? (count ? `${count} ${count === 1 ? "point" : "points"} planned.` : "Tap the water to add your first point.");
+    status2.textContent = message ?? (count ? `${count} ${count === 1 ? "point" : "points"} planned.` : "Tap the water to add your first point.");
   }
   for (const id of ["route-undo", "route-clear", "route-add", "route-x", "route-y"]) $(id).disabled = running || finished;
 }
@@ -3153,55 +3264,52 @@ function updateSteeringStatus() {
   $("orbit-left").setAttribute("aria-pressed", String(mode?.kind === "orbit" && mode.sign === -1));
   $("orbit-right").setAttribute("aria-pressed", String(mode?.kind === "orbit" && mode.sign === 1));
   if (!running || paused) return;
-  const message = mode?.kind === "heading" ? `Holding a heading of ${Number(mode.angle.toFixed(1))}\xB0.` : mode?.kind === "orbit" ? `Circling ${mode.sign === 1 ? "clockwise" : "counterclockwise"}.` : "Steering with the oars.";
-  if ($("status").textContent !== message) $("status").textContent = message;
+  const message = mode?.kind === "heading" ? `Heading ${Number(mode.angle.toFixed(1))}\xB0` : mode?.kind === "orbit" ? `Circling ${mode.sign === 1 ? "clockwise" : "counterclockwise"}` : "";
+  showMode(message);
+}
+function setSteering(mode) {
+  preciseMode = mode;
+  cancelRoute();
+  keys.clear();
+  clearJoystick();
+  clearNotice();
+  updateSteeringStatus();
+  announce($("mode-readout").textContent);
 }
 $("heading-go").addEventListener("click", () => {
-  if (!running || paused) {
-    $("status").textContent = "Start or resume rowing first.";
-    return;
-  }
+  if (!running || paused) return;
   const field = $("heading"), value = Number(field.value);
   if (!field.value.trim() || !Number.isFinite(value)) {
-    $("status").textContent = "Enter a heading in degrees.";
+    showNotice("Enter a heading in degrees.");
     return;
   }
-  preciseMode = { kind: "heading", angle: (value % 360 + 360) % 360 };
-  cancelRoute();
-  keys.clear();
-  clearJoystick();
-  updateSteeringStatus();
+  setSteering({ kind: "heading", angle: (value % 360 + 360) % 360 });
 });
 for (const [id, sign2] of [["orbit-left", -1], ["orbit-right", 1]]) $(id).addEventListener("click", () => {
-  if (!running || paused) {
-    $("status").textContent = "Start or resume rowing first.";
-    return;
-  }
+  if (!running || paused) return;
   const radius2 = Math.hypot(free.x, free.y);
   if (radius2 < 0.02) {
-    $("status").textContent = "Row away from the center before circling.";
+    showNotice("Row a little way from the middle first.", "steering");
     return;
   }
-  preciseMode = { kind: "orbit", sign: sign2, radius: radius2 };
-  cancelRoute();
-  keys.clear();
-  clearJoystick();
-  updateSteeringStatus();
+  setSteering({ kind: "orbit", sign: sign2, radius: radius2 });
 });
 $("steering-stop").addEventListener("click", () => {
   if (!running || paused) return;
-  preciseMode = null;
-  cancelRoute();
+  steerManually();
   keys.clear();
   clearJoystick();
-  updateSteeringStatus();
-  $("status").textContent = "Oars still. Moss is still running.";
+  showMode("Oars still. Moss is still running.");
+  announce("Oars still. Moss is still running.");
 });
 function finish(won) {
-  progress.tags[level] = won ? 0 : Math.min(2, progress.tags[level] + 1);
-  const struggling = progress.tags[level] === 2;
-  if (struggling && (level === 3 || level === 4 || level === 5)) progress.foundLoop = true;
+  const previousTags = progress.tags[level];
+  progress.tags[level] = won ? 0 : Math.min(2, previousTags + 1);
+  const newClue = !won && previousTags === 1;
+  if (newClue && isFreeLevel()) progress.foundLoop = true;
+  if (won && level === 5) progress.bestChallenge = Math.max(progress.bestChallenge ?? 0, challengeSpeed);
   saveProgress();
+  if (won) completeChapter(level);
   preciseMode = null;
   animation?.stop();
   running = false;
@@ -3210,15 +3318,10 @@ function finish(won) {
   keys.clear();
   clearJoystick();
   updateRowControls();
-  $("pause").hidden = true;
   updateSteeringStatus();
-  if (won) {
-    completeChapter(level);
-    if (level === 5) {
-      progress.bestChallenge = Math.max(progress.bestChallenge ?? 0, challengeSpeed);
-      saveProgress();
-    }
-  }
+  showMode();
+  $("pause").hidden = true;
+  $("reset").hidden = true;
   if (!isFreeLevel() && result && angle !== null) {
     const dest = angle, start = monsterStart, out = result;
     frames = range(101).map((i) => {
@@ -3227,50 +3330,46 @@ function finish(won) {
     });
   }
   previousFrames = lastFrames;
-  const previousSample = sampledFrames(previousFrames);
-  previousBoatD = line2(previousSample.map((f) => map([f.x, f.y])));
+  previousBoatD = line2(sampledFrames(previousFrames).map((f) => map([f.x, f.y])));
   previousMonsterD = shoreTrace(previousFrames.map((f) => f.m));
   lastFrames = frames.slice();
   updateReplay();
   $("launch").hidden = false;
   $("launch").setAttribute("aria-label", "Try again");
-  $("launch").title = "Try again";
-  $("launch").textContent = "\u21BB  Try again";
+  $("launch").textContent = "Try again";
   $("launch").disabled = false;
-  let message = "The shore monster reached your landing spot. Moss taps the bow with one paw. \u201CTag! Another round?\u201D";
-  if (won) message = level === 5 ? `You escaped at ${storySpeed(challengeSpeed)}! Moss scratches your speed onto the record board. Your next race is at ${storySpeed(nextChallengeSpeed(progress.bestChallenge))}.` : escapeLines[level];
-  else if (level === 2) message += hasShoreNotes() ? " You can try another landing or unfold the map to see what happened." : " Pick another landing. How much of the bank can you make him run along?";
-  $("status").textContent = message;
-  $("after").hidden = false;
-  $("victory-replay").hidden = !won;
-  updateRouteStatus();
-  $("next").hidden = !(won && level < 5);
-  let notePage = "";
   const suggestions = ["ruler", "opposite", "pi", "loops", "loops", "inner"];
-  if (struggling) notePage = suggestions[level];
+  let notePage = "";
+  if (newClue && (level !== 2 || !progress.completed.includes(2))) notePage = suggestions[level];
   else if (won && level < 2) notePage = "paths";
   else if (won && level === 4) notePage = "strategy";
   else if (won && level === 5) notePage = "limit";
-  const noteLabels = { paths: "Compare the paths", pi: "Unfold the shore map", loops: "Compare two small loops", strategy: "Why do the two exits work?", limit: "Why is there always another race?" };
-  const tool = lessons[notePage];
+  const noteLabels = { paths: "Compare the paths", pi: "Open shore map", loops: "Compare two small loops", strategy: "Why do the two exits work?", limit: "Why is there always another race?" };
+  const toolName = { ruler: "Ruler", opposite: "Compass", inner: "Circles" };
   const notes = $("investigate");
   notes.hidden = !notePage;
   notes.dataset.page = notePage;
-  const toolName = { ruler: "Ruler", opposite: "Compass", inner: "Circles" };
-  notes.textContent = tool ? (progress.unlocked.includes(notePage) ? "Use " : "Discover ") + toolName[notePage] : noteLabels[notePage] ?? "";
-  if (struggling) {
-    const questions = ["Whose trip changes when you move your flag?", "What happens where the two ways round meet?", "How much bank can one landing make Moss cover?", "Who passes the same tree first on a smaller loop?", "Where are his boots when you leave the loop?", "How does a faster Moss change the size of your loop?"];
-    $("status").textContent = "Tagged at the bank. Moss taps your map. \u201C" + questions[level] + "\u201D";
+  notes.textContent = lessons[notePage] ? (progress.unlocked.includes(notePage) ? "Use " : "Discover ") + toolName[notePage] : noteLabels[notePage] ?? "";
+  notes.className = notePage && !won ? "primary" : "secondary";
+  $("next").hidden = !(won && level < 5);
+  $("victory-replay").hidden = !won;
+  $("after").hidden = !notePage && !won;
+  if (won) {
+    const message = level === 5 ? `You escaped at ${storySpeed(challengeSpeed)}! Next race: ${storySpeed(nextChallengeSpeed(progress.bestChallenge))}.` : escapeLines[level];
+    showNotice(message, "win");
+  } else if (notePage === "pi") {
+    showNotice("Follow Moss\u2019s trail.", "clue", "The shore map is ready");
+  } else if (notePage) {
+    const questions = ["Whose trip changes when you move your flag?", "What happens where the two ways round meet?", "", "Who passes the same tree first on a smaller loop?", "Where are his boots when you leave the loop?", "How does a faster Moss change the size of your loop?"];
+    showNotice(questions[level], "clue", "Tagged again. Try a clue?");
+  } else {
+    const message = level === 2 && previousTags === 0 ? "Try a different landing. How far around the bank can you send Moss?" : "Moss reached your landing spot first.";
+    showNotice(message, "result", "Tagged at the bank");
   }
   renderJournalMenu();
-  notes.className = level >= 3 ? "primary" : "secondary";
-  $("next").className = notePage && level >= 3 ? "secondary" : "primary";
   updateRecord();
   render(1);
-  if (won) {
-    $("lake").scrollIntoView({ block: "center", behavior: "instant" });
-    playVictory();
-  }
+  if (won) playVictory();
 }
 function updateReplay() {
   const available = lastFrames.length > 1;
@@ -3369,6 +3468,7 @@ function startFree() {
   running = true;
   routeIndex = 0;
   routeActive = toolOn("route-tool") && plannedPoints.length > 0;
+  clearNotice();
   updateRouteStatus();
   updateRowControls();
   updateReplay();
@@ -3378,9 +3478,12 @@ function startFree() {
   accumulator = 0;
   $("launch").hidden = true;
   $("pause").hidden = false;
+  $("reset").hidden = false;
   $("pause").focus({ preventScroll: true });
-  if (!routeActive) $("status").textContent = touchDevice ? "Drag the stick or hold an arrow to row." : "Hold an arrow to row.";
-  $("launch").disabled = true;
+  if (!routeActive && !steeringTipSeen) {
+    steeringTipSeen = true;
+    showNotice(touchDevice ? "Drag the stick to row. Let go to stop." : "Hold the arrow keys or direction buttons to row.", "steering");
+  }
   render();
   animation = timer((elapsed) => {
     if (paused) {
@@ -3409,7 +3512,9 @@ $("pause").addEventListener("click", () => {
   }
   updateRowControls();
   $("pause").textContent = paused ? "Resume" : "Pause";
-  $("status").textContent = paused ? "Paused." : routeActive ? `Following point ${routeIndex + 1} of ${plannedPoints.length}.` : "Hold an arrow to row.";
+  showMode(paused ? "Paused" : "");
+  if (!paused) updateRouteStatus();
+  announce(paused ? "Race paused." : "Race resumed.");
 });
 $("launch").addEventListener("click", () => {
   if (finished) {
@@ -3422,17 +3527,18 @@ $("launch").addEventListener("click", () => {
     return;
   }
   if (angle === null) {
-    $("status").textContent = "Choose a landing spot on the shore first, then press Start rowing.";
+    showNotice(touchDevice ? "Choose a landing spot on the bank first." : "Choose a landing spot on the bank. Click the lake or focus it and press Left or Right.");
     return;
   }
   replayTimer?.stop();
   replayFrame = null;
   result = race(monsterStart, angle, currentSpeed());
   running = true;
+  clearNotice();
   updateReplay();
-  $("after").hidden = true;
+  $("reset").hidden = true;
   $("launch").disabled = true;
-  $("status").textContent = "Off you go! Watch where each traveler goes.";
+  announce("Rowing to your landing.");
   const duration = reduced.matches ? 0 : 2700;
   if (!duration) {
     finish(result.escaped);
@@ -3447,18 +3553,19 @@ $("victory-replay").addEventListener("click", () => {
   replayTimer?.stop();
   replayFrame = null;
   render(1);
-  $("lake").scrollIntoView({ block: "center", behavior: "instant" });
+  if (!compactLayout.matches) $("lake").scrollIntoView({ block: "nearest" });
   playVictory();
 });
 $("next").addEventListener("click", () => changeLevel(Math.min(level + 1, 5)));
 function readJournal(page) {
   if (running && !isFreeLevel()) return;
-  if (running && !paused) $("pause").click();
+  pauseForReading();
   if (page) openExperiment(page);
   else journalContents();
   dialog.showModal();
 }
 $("journal-open-field").addEventListener("click", () => readJournal());
+$("shore-clue").addEventListener("click", () => readJournal("pi"));
 $("investigate").addEventListener("click", () => {
   const page = $("investigate").dataset.page;
   if (!lessons[page]) {
@@ -3467,7 +3574,7 @@ $("investigate").addEventListener("click", () => {
   }
   if (progress.unlocked.includes(page)) {
     activateTool(page);
-    $("status").textContent = "Tool ready for your next trip.";
+    announce("Tool ready for your next trip.");
   } else offerTool(page);
 });
 $("sketch-open").addEventListener("click", () => {
@@ -3505,7 +3612,7 @@ function journalContents() {
   const entries = journalEntries();
   const exp = $("experiment");
   exp.innerHTML = entries.map(([page, title]) => `<div class="journal-card"><button data-page="${page}">${title} \u2192</button></div>`).join("");
-  if (level === 2 && !hasShoreNotes()) exp.insertAdjacentHTML("beforeend", "<p>Try two landings in this round to add the page about Moss\u2019s footprints.</p>");
+  if (level === 2 && !hasShoreNotes()) exp.insertAdjacentHTML("beforeend", "<p>After two tags, look here for a map of Moss\u2019s footprints.</p>");
   exp.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => openExperiment(b.dataset.page)));
 }
 function openExperiment(page) {
@@ -3664,7 +3771,10 @@ function showInvestigation(kind) {
     const finalLabel = level === guide.target ? "Back to the lake \u2192" : guide.action;
     exp.insertAdjacentHTML("beforeend", `<div class="actions field-navigation"><button class="secondary" id="${kind}-prev" ${index === 0 ? "disabled" : ""}>\u2190 Back</button><button class="primary" id="${last && shore ? "try-steering" : kind + "-next"}">${last ? finalLabel : "Next \u2192"}</button></div>`);
     $(kind + "-prev").onclick = () => turn(index - 1);
-    if (last && shore) completeChapter(2);
+    if (last && shore) {
+      completeChapter(2);
+      updateShoreClue();
+    }
     $(last && shore ? "try-steering" : kind + "-next").onclick = () => {
       if (!last) {
         turn(index + 1);
@@ -3681,8 +3791,7 @@ function showInvestigation(kind) {
   }
   turn(0);
 }
+$("steering-controls").open = !touchDevice && !compactLayout.matches;
 reset();
 updateChapters();
-updateTools();
-update();
 document.documentElement.dataset.gameReady = "true";
